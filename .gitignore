@@ -1,0 +1,13 @@
+node_modules
+dist
+.DS_Store
+*.local
+.env
+.env.*
+.secrets
+qc/
+.env*
+supabase/.temp/
+*.pem
+*.key
+*.tsbuildinfo

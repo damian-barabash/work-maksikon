@@ -1,0 +1,62 @@
+:root {
+  /* brand */
+  --kobalt: #124bf2;
+  --kobalt-700: #0b37bd;
+  --kobalt-300: #7a96f0;
+  --kobalt-50: rgba(18, 75, 242, 0.08);
+  --kobalt-100: rgba(18, 75, 242, 0.14);
+  --grafit: #191c20;
+  --grafit-80: #33373d;
+  --alu: #bcc1c2;
+  --papier: #f3f1eb;
+
+  /* surfaces & text */
+  --canvas: #ecedeb;
+  --card: #ffffff;
+  --sunk: #f5f5f3;
+  --line: #e3e5e4;
+  --line-2: #d3d7d7;
+  --text: var(--grafit);
+  --text-2: #5f656c;
+  --text-3: #8a9095;
+
+  /* semantic (muted) */
+  --ok: #1d7550;
+  --ok-bg: #e3f1ea;
+  --warn: #9a5f06;
+  --warn-bg: #fbefd8;
+  --danger: #b3372a;
+  --danger-bg: #f8e5e2;
+
+  /* ticket statuses */
+  --st-new: var(--kobalt);
+  --st-contacted: #6f8cf0;
+  --st-scheduled: var(--grafit);
+  --st-en_route: #c98a12;
+  --st-in_progress: #1d7550;
+  --st-done: #9aa1a4;
+  --st-cancelled: #b3372a;
+
+  /* type */
+  --f-display: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  --f-ui: 'Barlow', system-ui, sans-serif;
+  --f-text: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* shape */
+  --r-xl: 28px;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --pill: 999px;
+
+  --stripes: repeating-linear-gradient(-45deg, var(--kobalt) 0 6px, transparent 6px 12px);
+  --stripes-soft: repeating-linear-gradient(-45deg, rgba(18, 75, 242, 0.22) 0 5px, transparent 5px 10px);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shadow-pop: 0 18px 48px -12px rgba(25, 28, 32, 0.28), 0 2px 6px rgba(25, 28, 32, 0.06);
+  --focus: 0 0 0 3px rgba(18, 75, 242, 0.35);
+
+  --topbar-h: 76px;
+  --tabbar-h: 72px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
