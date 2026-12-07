@@ -58,17 +58,13 @@ export function Login() {
   }
 
   return (
-    <AuthLayout>
-      <div className="spread">
-        <div className="pills sunk sm" role="radiogroup" aria-label={t('common.lang')}>
-          {LANGS.map((l) => (
-            <button key={l.id} role="radio" aria-checked={lang === l.id} className="pill-tab" aria-selected={lang === l.id} onClick={() => setLangLocal(l.id as Lang)}>
-              {lang === l.id && <motion.span layoutId="login-lang" className="ind" />}
-              <span>{l.id.toUpperCase()}</span>
-            </button>
-          ))}
-        </div>
+    <AuthLayout foot={
+      <div role="radiogroup" aria-label={t('common.lang')} className="row gap-4">
+        {LANGS.map((l) => (
+          <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} onClick={() => setLangLocal(l.id as Lang)}>{l.label}</button>
+        ))}
       </div>
+    }>
       <AnimatePresence mode="wait" initial={false}>
         {mode === 'login' && (
           <motion.form key="login" onSubmit={login} className="col gap-16" noValidate
@@ -98,7 +94,7 @@ export function Login() {
               )}
             </AnimatePresence>
             <Button type="submit" variant="primary" size="lg" block loading={busy}>{t('auth.login')}</Button>
-            <button type="button" className="btn btn-ghost" onClick={() => { setMode('forgot'); setError(null) }}>{t('auth.forgot')}</button>
+            <button type="button" className="link-btn" style={{ alignSelf: 'center', minHeight: 36 }} onClick={() => { setMode('forgot'); setError(null) }}>{t('auth.forgot')}</button>
           </motion.form>
         )}
         {mode === 'forgot' && (
@@ -116,10 +112,7 @@ export function Login() {
         )}
         {mode === 'sent' && (
           <motion.div key="sent" className="col gap-16" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-            <motion.div initial={{ scale: 0.5, rotate: -10 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }}
-              style={{ width: 64, height: 64, borderRadius: 22, background: 'var(--kobalt-50)', color: 'var(--kobalt)', display: 'grid', placeItems: 'center' }}>
-              <MailCheck size={30} />
-            </motion.div>
+            <MailCheck size={28} style={{ color: 'var(--kobalt)' }} aria-hidden />
             <h1>{t('auth.forgotTitle')}</h1>
             <p className="muted" style={{ fontSize: 16 }}>{t('auth.linkSent', { email: email.trim() })}</p>
             <Button variant="dark" size="lg" block onClick={() => setMode('login')}>{t('auth.toLogin')}</Button>

@@ -12,7 +12,7 @@ import { signedUrl, useCatalog, useGeo, usePeople, useSchedules, useSettings, us
 import { addDays, todayW, weekStartOf } from '../lib/time'
 import { Button } from '../ui/Button'
 import { ChipSelect, Field, Input, Select, TagInput, Textarea } from '../ui/Field'
-import { Avatar, Empty, PillTabs, StatusBadge, StripeLoader, Switch } from '../ui/misc'
+import { Avatar, Empty, PillTabs, StatusBadge, PageLoader, Switch } from '../ui/misc'
 import { ScheduleEditor, emptyWeek, invalidDays, normalizeWeek } from '../ui/ScheduleEditor'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
@@ -31,7 +31,7 @@ export default function MasterDetail() {
   const [sp, setSp] = useSearchParams()
   const tab = (sp.get('tab') ?? 'profile') as Tab
   const m = id ? people.data?.masterById.get(id) : undefined
-  if (people.isLoading) return <StripeLoader />
+  if (people.isLoading) return <PageLoader />
   if (!m) return <div className="card"><Empty title={t('ms.notFound')} action={<Link className="btn btn-dark" to="/fachowcy">{t('common.back')}</Link>} /></div>
   const steps = verificationStep(m)
   return (
@@ -220,7 +220,7 @@ function ContractTab({ m }: { m: MasterFull }) {
           {m.contract_status === 'rejected' && m.contract_reject_reason && <div className="alert danger"><X />{t('common.reason')}: {m.contract_reject_reason}</div>}
           {m.contract_reviewed_at && <p className="xs muted">{fmtDateTime(m.contract_reviewed_at, lang)}</p>}
           <div className="contract-view">
-            {!url ? <StripeLoader /> : isPdf ? <iframe src={url} title={t('ms.openContract')} /> : <img src={url} alt={t('ms.openContract')} />}
+            {!url ? <PageLoader /> : isPdf ? <iframe src={url} title={t('ms.openContract')} /> : <img src={url} alt={t('ms.openContract')} />}
           </div>
           <div className="row-wrap" style={{ justifyContent: 'space-between' }}>
             {url && <a className="btn btn-white" href={url} target="_blank" rel="noreferrer"><ExternalLink size={17} />{t('ms.openContract')}</a>}
@@ -266,7 +266,7 @@ function ScheduleTab({ m }: { m: MasterFull }) {
         <span className="small muted">{row ? t('sc.submittedAt', { date: fmtDateTime(row.submitted_at, lang) }) : <span className="tag warn">{t('sc.notFilled')}</span>}</span>
       </div>
       <div className="alert info small">{t('sc.staffEditNote')}</div>
-      {sched.isLoading ? <StripeLoader /> : <ScheduleEditor value={w} onChange={setW} weekStart={ws} lastWeek={prev ? prev.days : null} />}
+      {sched.isLoading ? <PageLoader /> : <ScheduleEditor value={w} onChange={setW} weekStart={ws} lastWeek={prev ? prev.days : null} />}
       <Textarea label={t('sc.note')} value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       <div className="row" style={{ justifyContent: 'flex-end' }}><Button variant="primary" loading={busy} onClick={save}>{t('common.save')}</Button></div>
     </section>

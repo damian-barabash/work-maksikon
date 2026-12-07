@@ -29,7 +29,7 @@ export function Today({ limited }: { limited?: boolean }) {
   return (
     <>
       <div>
-        <h1 style={{ fontSize: 30 }}>{t('nav.today')}</h1>
+        <h1>{t('nav.today')}</h1>
         <p className="muted">{fmtDay(today, lang, { weekday: 'long', day: 'numeric', month: 'long' })} · {t('mt.jobsToday', { n: todays.length })}</p>
       </div>
       {!limited && notifyPermission() === 'default' && <NotifyToggle master />}
@@ -40,14 +40,14 @@ export function Today({ limited }: { limited?: boolean }) {
           <div className="xs muted strong" style={{ marginBottom: -6 }}>{hero.status === 'en_route' || hero.status === 'in_progress' ? t('mt.current') : t('mt.next')}</div>
           <JobHero x={hero} />
           {later.length > 0 && (
-            <section className="card" style={{ padding: '6px 14px' }}>
-              <h3 className="section-title" style={{ marginTop: 12 }}>{t('mt.later')}</h3>
+            <section className="card">
+              <h3 className="section-title">{t('mt.later')}</h3>
               <AnimatePresence initial={false}>{later.map((x) => <JobRow key={x.id} x={x} />)}</AnimatePresence>
             </section>
           )}
           {!limited && upcoming.length > 0 && (
-            <section className="card" style={{ padding: '6px 14px' }}>
-              <h3 className="section-title" style={{ marginTop: 12 }}>{t('mt.upcoming')}</h3>
+            <section className="card">
+              <h3 className="section-title">{t('mt.upcoming')}</h3>
               {upcoming.map((x) => <JobRow key={x.id} x={x} />)}
             </section>
           )}

@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 export type Bar = { key: string; label: string; a: number; b?: number; tip?: string; highlight?: boolean }
 
-/** stacked bars: `a` = solid grafit, `b` = kobalt stripes on top (brand motif). */
+/** stacked bars: `a` = solid grafit, `b` = light Kobalt tint on top. */
 export function BarChart({ data, height = 220, fmt = (n: number) => String(n), legend, integer }: { data: Bar[]; height?: number; fmt?: (n: number) => string; legend?: { a: string; b?: string }; integer?: boolean }) {
   const [hover, setHover] = useState<number | null>(null)
   const raw = Math.max(0, ...data.map((d) => d.a + (d.b ?? 0)))
@@ -17,7 +17,7 @@ export function BarChart({ data, height = 220, fmt = (n: number) => String(n), l
       {legend && (
         <div className="chart-legend">
           <span><i style={{ background: 'var(--grafit)' }} />{legend.a}</span>
-          {legend.b && <span><i style={{ background: 'var(--stripes)' }} />{legend.b}</span>}
+          {legend.b && <span><i style={{ background: 'var(--kobalt-tint)' }} />{legend.b}</span>}
         </div>
       )}
       <div className="chart-body" style={{ height }}>
@@ -31,8 +31,8 @@ export function BarChart({ data, height = 220, fmt = (n: number) => String(n), l
             return (
               <div key={d.key} className={`chart-col${hover === i ? ' hover' : ''}`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} aria-label={`${d.label}: ${d.tip ?? fmt(d.a + (d.b ?? 0))}`}>
                 <div className="chart-stack">
-                  {hb > 0 && <motion.div className="bar-b" initial={{ height: 0 }} animate={{ height: `${hb}%` }} transition={{ duration: 0.6, delay: 0.1 + i * 0.012, ease: [0.2, 0.8, 0.2, 1] }} />}
-                  <motion.div className={`bar-a${d.highlight ? ' hl' : ''}`} initial={{ height: 0 }} animate={{ height: `${Math.max(ha, d.a > 0 ? 1.5 : 0)}%` }} transition={{ duration: 0.6, delay: i * 0.012, ease: [0.2, 0.8, 0.2, 1] }} />
+                  {hb > 0 && <motion.div className="bar-b" initial={{ height: 0 }} animate={{ height: `${hb}%` }} transition={{ duration: 0.6, delay: 0.1 + i * 0.012, ease: [0.22, 1, 0.36, 1] }} />}
+                  <motion.div className={`bar-a${d.highlight ? ' hl' : ''}`} initial={{ height: 0 }} animate={{ height: `${Math.max(ha, d.a > 0 ? 1.5 : 0)}%` }} transition={{ duration: 0.6, delay: i * 0.012, ease: [0.22, 1, 0.36, 1] }} />
                 </div>
                 <div className="chart-x">{i % labelEvery === 0 || d.highlight ? d.label : ''}</div>
                 {hover === i && (

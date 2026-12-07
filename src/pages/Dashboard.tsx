@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { AlertTriangle, ArrowUpRight, CalendarCheck, CheckCircle2, ClipboardList, FileSignature, Flame, Inbox, Plus, UserPlus, UserX, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, CalendarCheck, CheckCircle2, ClipboardList, FileSignature, Plus, UserPlus, UserX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../lib/auth'
@@ -124,44 +124,32 @@ export default function Dashboard() {
         </div>
         <div className="actions">
           <Link className="btn btn-white" to="/zlecenia"><ClipboardList size={18} />{t('nav.tickets')}</Link>
-          <motion.button className="btn btn-dark" whileTap={{ scale: 0.97 }} onClick={openNew}><Plus size={18} />{t('nav.newTicket')}</motion.button>
+          <motion.button className="btn btn-primary" whileTap={{ scale: 0.98 }} onClick={openNew}><Plus size={18} />{t('nav.newTicket')}</motion.button>
         </div>
       </div>
 
-      <div className="dash-grid">
-        {isAdmin ? (
-          <section className="card dash-money">
-            <div className="kpi accent" style={{ padding: 20 }}>
-              <div className="k-top"><span>{t('dash.revenue')}</span><span className="k-ic"><Wallet /></span></div>
-              {reports.isLoading ? <Sk h={44} w={180} style={{ opacity: 0.3, marginTop: 10 }} /> : <CountUp className="k-val" value={money.company} format={(n) => fmtMoney(n, { decimals: 0 })} />}
+      <div className="dash">
+        {isAdmin && (
+          <section className="dash-kpis" aria-label={t('dash.revenue')}>
+            <Link to="/finanse" className="kpi accent">
+              <div className="k-top">{t('dash.revenue')}</div>
+              {reports.isLoading ? <Sk h={35} w={140} style={{ opacity: 0.3 }} /> : <CountUp className="k-val" value={money.company} format={(n) => fmtMoney(n, { decimals: 0 })} />}
               <div className="k-foot">{t('dash.revenueFoot', { n: money.jobs })} · {t('dash.chartGross')} {fmtMoney(money.gross, { decimals: 0 })}</div>
-            </div>
-            <div className="money-sub">
-              <Link to="/finanse" className="money-tile">
-                <span className="muted small">{t('dash.cashOnHand')}</span>
-                <CountUp className="mt-v" value={money.cash} format={(n) => fmtMoney(n, { decimals: 0 })} />
-              </Link>
-              <Link to="/finanse" className="money-tile">
-                <span className="muted small">{t('dash.toPay')}</span>
-                <CountUp className="mt-v" value={money.toPay} format={(n) => fmtMoney(n, { decimals: 0 })} />
-              </Link>
-              <Link to="/finanse" className="money-tile">
-                <span className="muted small">{t('dash.toCollect')}</span>
-                <CountUp className="mt-v" value={money.toCollect} format={(n) => fmtMoney(n, { decimals: 0 })} />
-              </Link>
-            </div>
+            </Link>
+            <MoneyKpi label={t('dash.cashOnHand')} value={money.cash} loading={balances.isLoading} />
+            <MoneyKpi label={t('dash.toPay')} value={money.toPay} loading={balances.isLoading} />
+            <MoneyKpi label={t('dash.toCollect')} value={money.toCollect} loading={balances.isLoading} />
           </section>
-        ) : (
-          <WhereCard where={where} loading={people.isLoading} />
         )}
 
         <section className="dash-kpis">
-          <Kpi to="/zlecenia?s=new" icon={<Inbox />} label={t('dash.newWaiting')} value={k.newWaiting} loading={loading} foot={t('dash.newWaitingFoot')} dark={k.newWaiting > 0} />
-          <Kpi to="/kalendarz" icon={<CalendarCheck />} label={t('dash.visitsToday')} value={k.visitsToday} loading={loading} foot={`${k.doneToday} ${t('status.done').toLowerCase()}`} />
-          <Kpi to="/zlecenia?s=done" icon={<CheckCircle2 />} label={t('dash.doneMonth')} value={k.doneMonth} loading={loading} foot={fmtDate(new Date(), lang, { month: 'long', year: 'numeric' })} />
-          <Kpi to="/zlecenia?u=1" icon={<Flame />} label={t('dash.urgent')} value={k.urgent} loading={loading} foot={t('dash.urgentFoot')} />
+          <Kpi to="/zlecenia?s=new" label={t('dash.newWaiting')} value={k.newWaiting} loading={loading} foot={t('dash.newWaitingFoot')} hot={k.newWaiting > 0} />
+          <Kpi to="/kalendarz" label={t('dash.visitsToday')} value={k.visitsToday} loading={loading} foot={`${k.doneToday} ${t('status.done').toLowerCase()}`} />
+          <Kpi to="/zlecenia?s=done" label={t('dash.doneMonth')} value={k.doneMonth} loading={loading} foot={fmtDate(new Date(), lang, { month: 'long', year: 'numeric' })} />
+          <Kpi to="/zlecenia?u=1" label={t('dash.urgent')} value={k.urgent} loading={loading} foot={t('dash.urgentFoot')} hot={k.urgent > 0} />
         </section>
 
+        <div className="dash-row">
         <section className="card dash-chart">
           <div className="card-h">
             <div><h2>{t('dash.chartTitle')}</h2></div>
@@ -177,25 +165,41 @@ export default function Dashboard() {
                 legend={chartMode === 'money' ? { a: t('dash.chartCompany'), b: t('fn.masterShare') } : undefined} integer={chartMode === 'tickets'} />}
         </section>
 
+          <section className="card dash-side">
+            <div className="card-h"><h2>{t('dash.alerts')}</h2>{alerts.length > 0 && <span className="tag warn">{alerts.length}</span>}</div>
+            {alerts.length === 0 ? (
+              <div className="att-empty"><CheckCircle2 size={18} />{t('dash.alertsEmpty')}</div>
+            ) : (
+              <div className="list">
+                {alerts.map((a, i) => (
+                  <motion.div key={a.key} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
+                    <Link to={a.to} className={`att-row ${a.tone}`}><a.icon size={18} /><span className="grow">{a.text}</span><ArrowUpRight size={16} className="att-go" /></Link>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="dash-row">
         <section className="card dash-recent pad-0">
-          <div className="card-h" style={{ padding: '20px 22px 0' }}>
+          <div className="card-h" style={{ padding: '20px 24px 4px', marginBottom: 0 }}>
             <h2>{t('dash.recent')}</h2>
             <Link to="/zlecenia" className="btn btn-sm btn-soft">{t('common.showAll')}<ArrowUpRight size={16} /></Link>
           </div>
-          {loading ? <div style={{ padding: 22 }}><SkRowsLite /></div> : recent.length === 0 ? (
+          {loading ? <div style={{ padding: 24 }}><SkRowsLite /></div> : recent.length === 0 ? (
             <Empty title={t('dash.recentEmpty')} text={t('tk.emptyHint')} />
           ) : (
-            <div style={{ padding: '0 12px 12px' }}>
+            <div style={{ paddingBottom: 8 }}>
               <div className="table-wrap hide-mobile">
                 <table className="tbl">
-                  <thead><tr><th>{t('tk.number')}</th><th>{t('common.description')}</th><th>{t('common.client')}</th><th>{t('common.status')}</th><th>{t('tk.visit')}</th><th className="r">{t('tk.created')}</th></tr></thead>
+                  <thead><tr><th>{t('tk.number')}</th><th>{t('common.description')}</th><th>{t('common.status')}</th><th>{t('tk.visit')}</th><th className="r">{t('tk.created')}</th></tr></thead>
                   <tbody>
                     {recent.map((x) => (
                       <motion.tr key={x.id} layout className={`clickable${fresh.has(x.id) ? ' fresh' : ''}`} onClick={() => nav(`/zlecenia/${x.id}`)}
                         initial={fresh.has(x.id) ? { opacity: 0, y: -8 } : false} animate={{ opacity: 1, y: 0 }}>
                         <td className="nowrap strong">{x.number}{x.urgent && <span className="tag urgent" style={{ marginLeft: 8 }}>{t('tk.urgentTag')}</span>}</td>
-                        <td style={{ maxWidth: 320 }}><div className="ellipsis">{x.description}</div></td>
-                        <td className="nowrap">{x.client_name || x.phone}</td>
+                        <td className="cell-fill"><div className="ellipsis">{x.description}</div><div className="xs muted ellipsis">{x.client_name || x.phone}</div></td>
                         <td><LiveStatus ticket={x} /></td>
                         <td className="nowrap">{x.scheduled_at ? fmtDateTimeShort(x.scheduled_at, lang) : <span className="faint">—</span>}</td>
                         <td className="r nowrap muted">{fmtDateTimeShort(x.created_at, lang)}</td>
@@ -204,30 +208,15 @@ export default function Dashboard() {
                   </tbody>
                 </table>
               </div>
-              <div className="list only-mobile-block">
+              <div className="list only-mobile-block" style={{ padding: '0 18px', flexDirection: 'column' }}>
                 {recent.map((x) => <TicketRowMobile key={x.id} x={x} fresh={fresh.has(x.id)} />)}
               </div>
             </div>
           )}
         </section>
 
-        <section className="dash-side">
-          <section className="card">
-            <div className="card-h"><h2>{t('dash.alerts')}</h2>{alerts.length > 0 && <span className="tag warn">{alerts.length}</span>}</div>
-            {alerts.length === 0 ? (
-              <div className="alert ok"><CheckCircle2 />{t('dash.alertsEmpty')}</div>
-            ) : (
-              <div className="col gap-6">
-                {alerts.map((a, i) => (
-                  <motion.div key={a.key} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
-                    <Link to={a.to} className={`alert-link ${a.tone}`}><a.icon size={18} /><span className="grow">{a.text}</span><ArrowUpRight size={16} /></Link>
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </section>
-          {isAdmin && <WhereCard where={where} loading={people.isLoading} />}
-        </section>
+          <WhereCard where={where} loading={people.isLoading} />
+        </div>
       </div>
     </>
   )
@@ -242,12 +231,22 @@ const fmtDateTimeShort = (iso: string, lang: 'pl' | 'en' | 'ru') => {
 }
 export { fmtDateTimeShort }
 
-function Kpi({ to, icon, label, value, foot, loading, dark }: { to: string; icon: React.ReactNode; label: string; value: number; foot?: string; loading?: boolean; dark?: boolean }) {
+function Kpi({ to, label, value, foot, loading, hot }: { to: string; label: string; value: number; foot?: string; loading?: boolean; hot?: boolean }) {
   return (
-    <Link to={to} className={`kpi${dark ? ' dark' : ''}`}>
-      <div className="k-top"><span>{label}</span><span className="k-ic">{icon}</span></div>
-      {loading ? <Sk h={40} w={60} style={{ marginTop: 10 }} /> : <CountUp className="k-val" value={value} />}
-      {foot && <div className="k-foot">{foot}</div>}
+    <Link to={to} className="kpi">
+      <div className="k-top">{label}</div>
+      {loading ? <Sk h={35} w={60} /> : <CountUp className="k-val" value={value} />}
+      <div className={`k-foot${hot ? ' hot' : ''}`}>{foot}</div>
+    </Link>
+  )
+}
+
+function MoneyKpi({ label, value, loading }: { label: string; value: number; loading?: boolean }) {
+  return (
+    <Link to="/finanse" className="kpi">
+      <div className="k-top">{label}</div>
+      {loading ? <Sk h={35} w={100} /> : <CountUp className="k-val" value={value} format={(n) => fmtMoney(n, { decimals: 0 })} />}
+      <div className="k-foot" />
     </Link>
   )
 }
@@ -280,7 +279,7 @@ function WhereCard({ where, loading }: { where: Where[]; loading: boolean }) {
   const { t, lang } = useT()
   const busy = where.filter((w) => w.active || w.next)
   return (
-    <section className="card">
+    <section className="card dash-side">
       <div className="card-h"><h2>{t('dash.where')}</h2><Link to="/kalendarz" className="btn btn-sm btn-soft">{t('nav.calendar')}</Link></div>
       {loading ? <SkRowsLite /> : where.length === 0 ? (
         <p className="muted small">{t('cal.noMasters')}</p>

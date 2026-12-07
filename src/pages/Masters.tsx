@@ -47,7 +47,7 @@ export default function Masters() {
       {!mobile && (
         <div className="page-head">
           <div><h1>{t('ms.title')}</h1><p className="sub">{t('ms.sub')}</p></div>
-          <div className="actions">{isAdmin && <Button variant="dark" icon={<Plus />} onClick={() => setCreateOpen(true)}>{t('ms.add')}</Button>}</div>
+          <div className="actions">{isAdmin && <Button variant="primary" icon={<Plus />} onClick={() => setCreateOpen(true)}>{t('ms.add')}</Button>}</div>
         </div>
       )}
       <div className="filter-row">

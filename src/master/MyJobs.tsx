@@ -25,13 +25,13 @@ export function MyJobs() {
   const { lang } = useT()
   return (
     <>
-      <h1 style={{ fontSize: 30 }}>{t('nav.myJobs')}</h1>
+      <h1>{t('nav.myJobs')}</h1>
       <PillTabs value={tab} onChange={setTab} items={[{ id: 'up', label: t('mt.upcomingTab'), count: up.length }, { id: 'hist', label: t('mt.historyTab') }]} />
       {q.isError ? <ErrorBox error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? <SkRows n={5} h={76} /> : list.length === 0 ? (
         <div className="card"><Empty title={tab === 'up' ? t('mt.noUpcoming') : t('mt.noHistory')} text={tab === 'hist' ? t('mt.noHistoryHint') : t('mt.noJobsTodayHint')} /></div>
       ) : groups.map(([day, xs]) => (
-        <section key={day} className="card" style={{ padding: '6px 14px' }}>
-          <h3 className="section-title" style={{ marginTop: 12 }}>{day === '—' ? '—' : day === todayW() ? t('common.today') : new Intl.DateTimeFormat(lang === 'pl' ? 'pl-PL' : lang === 'ru' ? 'ru-RU' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(day + 'T12:00:00Z'))}</h3>
+        <section key={day} className="card">
+          <h3 className="section-title">{day === '—' ? '—' : day === todayW() ? t('common.today') : new Intl.DateTimeFormat(lang === 'pl' ? 'pl-PL' : lang === 'ru' ? 'ru-RU' : 'en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(day + 'T12:00:00Z'))}</h3>
           <AnimatePresence initial={false}>{xs.map((x) => <JobRow key={x.id} x={x} />)}</AnimatePresence>
         </section>
       ))}

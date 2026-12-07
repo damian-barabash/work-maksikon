@@ -20,7 +20,7 @@ export function Menu({ trigger, children, align = 'right', width }: { trigger: (
         {open && (
           <motion.div className="menu" role="menu" style={{ [align]: 0, top: 'calc(100% + 8px)', width, transformOrigin: align === 'right' ? 'top right' : 'top left' }}
             initial={{ opacity: 0, scale: 0.92, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -4 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 34 }}>
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
             {children(() => setOpen(false))}
           </motion.div>
         )}

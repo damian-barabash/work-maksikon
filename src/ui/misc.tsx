@@ -32,15 +32,15 @@ export function SkRows({ n = 5, h = 52 }: { n?: number; h?: number }) {
   return <div className="col gap-6" aria-busy="true">{Array.from({ length: n }, (_, i) => <Sk key={i} h={h} r={14} />)}</div>
 }
 
-export function StripeLoader({ label }: { label?: string }) {
+export function PageLoader({ label }: { label?: string }) {
   const { t } = useT()
-  return <div className="stripe-loader" role="status"><div className="bar" /><span>{label ?? t('common.loading')}</span></div>
+  return <div className="page-loader" role="status"><span className="spin" aria-hidden /><span>{label ?? t('common.loading')}</span></div>
 }
 
 export function Empty({ title, text, action, icon }: { title: string; text?: string; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <motion.div className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-      {icon ?? <div className="mark" aria-hidden />}
+    <motion.div className="empty" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+      {icon}
       <h3>{title}</h3>
       {text && <p>{text}</p>}
       {action}
@@ -71,7 +71,7 @@ export function CountUp({ value, format = (n) => String(Math.round(n)), classNam
     const el = ref.current
     if (!el || !inView) return
     if (reduce) { el.textContent = format(value); prev.current = value; return }
-    const c = animate(prev.current, value, { duration: 0.9, ease: [0.2, 0.8, 0.2, 1], onUpdate: (v) => { el.textContent = format(v) } })
+    const c = animate(prev.current, value, { duration: 0.9, ease: [0.22, 1, 0.36, 1], onUpdate: (v) => { el.textContent = format(v) } })
     prev.current = value
     return () => c.stop()
   }, [value, inView, reduce, format])
@@ -93,7 +93,7 @@ export function Switch({ checked, onChange, label, disabled, hint }: { checked: 
   return (
     <div className="col gap-4">
       <button type="button" role="switch" aria-checked={checked} className="switch" disabled={disabled} onClick={() => onChange(!checked)} style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>
-        <span className="track"><motion.span layout className="knob" transition={{ type: 'spring', stiffness: 700, damping: 35 }} /></span>
+        <span className="track"><motion.span layout className="knob" transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} /></span>
         {label && <span className="lbl">{label}</span>}
       </button>
       {hint && <span className="hint xs faint" style={{ marginLeft: 58, marginTop: -8 }}>{hint}</span>}
@@ -110,7 +110,7 @@ export function PillTabs<T extends string>({ value, onChange, items, size, sunk,
     <div className={`pills${size ? ' ' + size : ''}${sunk ? ' sunk' : ''}`} role="tablist" aria-label={label}>
       {items.map((it) => (
         <button key={it.id} role="tab" aria-selected={value === it.id} className="pill-tab" onClick={() => onChange(it.id)} type="button">
-          {value === it.id && <motion.span layoutId={`ind-${uid}`} className="ind" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+          {value === it.id && <motion.span layoutId={`ind-${uid}`} className="ind" transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} />}
           <span>{it.icon}{it.label}{!!it.count && <span className="count">{it.count}</span>}</span>
         </button>
       ))}

@@ -7,7 +7,7 @@ import { useT } from '../lib/i18n'
 import { supabase } from '../lib/supabase'
 import { errKey } from '../lib/errors'
 import { Button } from '../ui/Button'
-import { StripeLoader, SuccessCheck } from '../ui/misc'
+import { PageLoader, SuccessCheck } from '../ui/misc'
 import { AuthLayout } from './AuthLayout'
 
 export function SetPassword() {
@@ -58,7 +58,7 @@ export function SetPassword() {
   return (
     <AuthLayout>
       <AnimatePresence mode="wait">
-        {state === 'checking' && <motion.div key="c" exit={{ opacity: 0 }}><StripeLoader label={t('auth.checking')} /></motion.div>}
+        {state === 'checking' && <motion.div key="c" exit={{ opacity: 0 }}><PageLoader label={t('auth.checking')} /></motion.div>}
         {state === 'invalid' && (
           <motion.div key="i" className="col gap-16" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
             <h1>{t('auth.setTitle')}</h1>

@@ -13,7 +13,7 @@ import { useToast } from '../ui/Toast'
 import { NewTicketSheet } from '../pages/NewTicket'
 import { ConnPill } from './ConnPill'
 import { UserMenu } from './UserMenu'
-import { STAFF_NAV, SETTINGS_NAV, isActive } from './nav'
+import { NAV_GROUPS, STAFF_NAV, SETTINGS_NAV, isActive, type NavItem } from './nav'
 
 export function useNewTicket() {
   const nav = useNavigate()
@@ -41,12 +41,11 @@ export function StaffShell({ children }: { children: ReactNode }) {
   useEffect(() => { setMore(false) }, [loc.pathname])
 
   const page = (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={loc.pathname.split('/')[1] || 'home'} className="page"
-        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}>
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    // enter-only transition: an exit animation (mode="wait") never finishes when the next lazy page suspends → blank screen
+    <motion.div key={loc.pathname.split('/')[1] || 'home'} className="page"
+      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
+      {children}
+    </motion.div>
   )
 
   if (mobile) {
@@ -59,7 +58,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
           <Link to="/" className="m-logo" aria-label="Maksikon"><img src="/brand/Monogram-Kobalt.svg" alt="" /></Link>
           <div className="m-title">{current ? t(current.key) : isActive('/ustawienia', loc.pathname) ? t('nav.settings') : isActive('/profil', loc.pathname) ? t('nav.profile') : 'Maksikon'}</div>
           <ConnPill compact />
-          <motion.button className="icon-btn" style={{ background: 'var(--kobalt)', color: '#fff', boxShadow: 'none' }} whileTap={{ scale: 0.9 }} onClick={openNew} aria-label={t('nav.newTicket')}><Plus /></motion.button>
+          <motion.button className="icon-btn" style={{ background: 'var(--kobalt)', color: '#fff', borderColor: 'var(--kobalt)' }} whileTap={{ scale: 0.9 }} onClick={openNew} aria-label={t('nav.newTicket')}><Plus /></motion.button>
           <UserMenu compact />
         </header>
         <main className="m-content">{page}</main>
@@ -68,7 +67,7 @@ export function StaffShell({ children }: { children: ReactNode }) {
             const on = isActive(i.to, loc.pathname)
             return (
               <NavLink key={i.to} to={i.to} className={`tab${on ? ' on' : ''}`} end={i.to === '/'}>
-                {on && <motion.span layoutId="tab-ind" className="tab-ind" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+                {on && <motion.span layoutId="tab-ind" className="tab-ind" transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} />}
                 <i.icon />
                 <span className="tab-lbl">{t(i.key)}</span>
                 {i.to === '/zlecenia' && live.unseen > 0 && <motion.span className="tab-badge" initial={{ scale: 0 }} animate={{ scale: 1 }}>{live.unseen}</motion.span>}
@@ -82,10 +81,16 @@ export function StaffShell({ children }: { children: ReactNode }) {
         </nav>
         <Sheet open={more} onClose={() => setMore(false)} title={t('common.more')}>
           <div className="more-grid">
-            {[...rest, ...(role === 'admin' ? [SETTINGS_NAV] : [])].map((i) => (
-              <Link key={i.to} to={i.to} className="more-item"><i.icon />{t(i.key)}</Link>
-            ))}
-            <Link to="/profil" className="more-item"><UserRound />{t('nav.profile')}</Link>
+            {NAV_GROUPS.map((g) => {
+              const its: NavItem[] = [...rest, ...(role === 'admin' ? [SETTINGS_NAV] : [])].filter((i) => i.group === g)
+              if (g === 'account') its.push({ to: '/profil', key: 'nav.profile', icon: UserRound, roles: [], group: 'account' })
+              if (!its.length) return null
+              return (
+                <div key={g} className="more-group">
+                  {its.map((i) => <Link key={i.to} to={i.to} className="more-item"><i.icon />{t(i.key)}</Link>)}
+                </div>
+              )
+            })}
           </div>
           <div className="col mt-16">
             <SoundToggle />
@@ -121,13 +126,18 @@ export function StaffShell({ children }: { children: ReactNode }) {
             <img className="wm" src="/brand/Primary-Grafit.svg" alt="Maksikon" style={{ height: 24 }} />
             <img className="mono" src="/brand/Monogram-Kobalt.svg" alt="" />
           </Link>
-          <nav className="topnav">
-            <PillTabs
-              value={current?.to ?? ''}
-              onChange={(to) => nav(to)}
-              items={items.map((i) => ({ id: i.to, label: t(i.key), count: i.to === '/zlecenia' ? live.unseen : undefined }))}
-              label={t('nav.menu')}
-            />
+          <nav className="topnav" aria-label={t('nav.menu')}>
+            {NAV_GROUPS.map((g) => {
+              const its = items.filter((i) => i.group === g)
+              if (!its.length) return null
+              return (
+                <PillTabs key={g}
+                  value={current && current.group === g ? current.to : ''}
+                  onChange={(to) => nav(to)}
+                  items={its.map((i) => ({ id: i.to, label: t(i.key), count: i.to === '/zlecenia' ? live.unseen : undefined }))}
+                />
+              )
+            })}
           </nav>
           <div className="top-right">
             <ConnPill />

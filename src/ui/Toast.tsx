@@ -33,7 +33,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={t.id} layout className={`toast ${t.kind === 'live' ? 'info' : t.kind}`}
               initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.6}
               onDragEnd={(_, i) => { if (Math.abs(i.offset.x) > 80) remove(t.id) }}
             >

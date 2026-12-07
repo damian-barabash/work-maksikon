@@ -36,11 +36,11 @@ export function Earnings() {
 
   return (
     <>
-      <div className="spread">
-        <h1 style={{ fontSize: 30 }}>{t('ea.title')}</h1>
-        <div className="row gap-4">
+      <div className="spread" style={{ flexWrap: 'wrap', rowGap: 12 }}>
+        <h1>{t('ea.title')}</h1>
+        <div className="row gap-4" style={{ marginLeft: 'auto' }}>
           <button className="icon-btn" aria-label={t('common.prev')} onClick={() => setMonth(addMonths(month, -1))}><ChevronLeft /></button>
-          <span className="strong" style={{ minWidth: 120, textAlign: 'center' }}>{fmtDate(month + 'T12:00:00Z', lang, { month: 'long', year: 'numeric' })}</span>
+          <span className="strong nowrap" style={{ minWidth: 120, textAlign: 'center' }}>{fmtDate(month + 'T12:00:00Z', lang, { month: 'long', year: 'numeric' })}</span>
           <button className="icon-btn" aria-label={t('common.next')} disabled={isCurrent} style={isCurrent ? { opacity: 0.4 } : undefined} onClick={() => setMonth(addMonths(month, 1))}><ChevronRight /></button>
         </div>
       </div>
@@ -61,8 +61,8 @@ export function Earnings() {
         <h3 className="section-title">{t('ea.perDay')}</h3>
         {reports.isLoading ? <Sk h={160} /> : <BarChart data={chart} height={160} fmt={(n) => (n >= 1000 ? fmtNum(n / 1000, 1) + 'k' : fmtNum(n))} />}
       </section>
-      <section className="card" style={{ padding: '6px 14px' }}>
-        <h3 className="section-title" style={{ marginTop: 12 }}>{t('ea.jobs')}</h3>
+      <section className="card">
+        <h3 className="section-title">{t('ea.jobs')}</h3>
         {rs.length === 0 ? <Empty title={t('ea.noJobs')} /> : rs.map((r) => (
           <Link key={r.ticket_id} to={`/zlecenia/${r.ticket_id}`} className="job-row">
             <div className="grow" style={{ minWidth: 0 }}>
@@ -73,8 +73,8 @@ export function Earnings() {
           </Link>
         ))}
       </section>
-      <section className="card" style={{ padding: '6px 14px' }}>
-        <h3 className="section-title" style={{ marginTop: 12 }}>{t('ea.settlements')}</h3>
+      <section className="card">
+        <h3 className="section-title">{t('ea.settlements')}</h3>
         {(sett.data ?? []).length === 0 ? <p className="muted small" style={{ padding: '4px 0 14px' }}>{t('ea.noSettlements')}</p> : sett.data!.map((s) => (
           <div key={s.id} className="job-row">
             <div className="grow"><div className="strong">{t(`fn.kindShort.${s.kind}`)}</div><div className="xs muted">{fmtDateTime(s.created_at, lang)}{s.note ? ` · ${s.note}` : ''}</div></div>

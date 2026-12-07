@@ -77,7 +77,7 @@ export function Sheet({ open, onClose, title, head, children, footer, variant = 
             key="panel" ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)}
             className={`${isDrawer ? 'drawer' : 'modal'}${wide ? ' wide' : ''}`}
             {...anim}
-            transition={{ type: 'spring', stiffness: 380, damping: 36, mass: 0.9 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
             drag={!isDrawer && mobile && !reduce ? 'y' : false}
             dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }}
             dragListener={false}

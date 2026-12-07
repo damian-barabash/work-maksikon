@@ -16,7 +16,7 @@ import { isClientTyping } from '../lib/presence'
 import { useNow } from '../lib/hooks'
 import { Button } from '../ui/Button'
 import { Field, Input, Select, Textarea } from '../ui/Field'
-import { Empty, Sk, StripeLoader, Switch, TypingDots } from '../ui/misc'
+import { Empty, Sk, PageLoader, Switch, TypingDots } from '../ui/misc'
 import { LiveStatus } from '../ui/Presence'
 import { Sheet } from '../ui/Sheet'
 import { useConfirm } from '../ui/Confirm'
@@ -57,7 +57,7 @@ export function TicketDrawer({ id, onClose }: { id: string | undefined; onClose:
           <div className="xs muted mt-4">{t('tk.created')} {fmtDateTime(x.created_at, lang)} · {t(`tk.source${x.source === 'web' ? 'Web' : x.source === 'phone' ? 'Phone' : 'Panel'}` as DictKey)}</div>
         </div>
       ) : <div className="grow"><Sk h={28} w={200} /></div>}>
-      {q.isLoading && !x ? <StripeLoader /> : !x ? <Empty title={t('tk.notFound')} /> : <TicketBody key={x.id} x={x} onClose={onClose} />}
+      {q.isLoading && !x ? <PageLoader /> : !x ? <Empty title={t('tk.notFound')} /> : <TicketBody key={x.id} x={x} onClose={onClose} />}
     </Sheet>
   )
 }

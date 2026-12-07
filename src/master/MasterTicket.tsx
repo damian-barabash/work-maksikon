@@ -5,7 +5,7 @@ import { useT } from '../lib/i18n'
 import { fmtDateTime, fmtMoney, mapsHref, smsHref, telHref } from '../lib/format'
 import { useGeo, useReport, useSignedUrls, useTicket } from '../lib/queries'
 import { fullAddress } from '../lib/ticket'
-import { Empty, StatusBadge, StripeLoader } from '../ui/misc'
+import { Empty, StatusBadge, PageLoader } from '../ui/misc'
 import { JobActions } from './jobs'
 import type { DictKey } from '../lib/dict'
 
@@ -19,7 +19,7 @@ export function MasterTicket() {
   const x = q.data
   const photos = useSignedUrls('ticket-photos', x?.photos ?? [])
   const report = useReport(x?.id, x?.status === 'done')
-  if (q.isLoading && !x) return <StripeLoader />
+  if (q.isLoading && !x) return <PageLoader />
   if (!x) return <div className="card"><Empty title={t('tk.notFound')} action={<Link to="/" className="btn btn-dark">{t('misc.toHome')}</Link>} /></div>
   const addr = fullAddress(x, geo.data?.cities, geo.data?.districts)
   const details = Object.entries(x.details ?? {}).filter(([k, v]) => DETAIL_KEYS.includes(k) && v !== null && v !== '' && v !== undefined)

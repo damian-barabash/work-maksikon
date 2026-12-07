@@ -135,7 +135,7 @@ export default function Tickets() {
           <div><h1>{t('tk.title')}</h1><p className="sub">{t('tk.sub')}</p></div>
           <div className="actions">
             <PillTabs value={view} onChange={(v) => setParam('v', v === 'list' ? '' : v)} items={[{ id: 'list', label: t('tk.list'), icon: <List /> }, { id: 'board', label: t('tk.board'), icon: <KanbanSquare /> }]} />
-            <motion.button className="btn btn-dark" whileTap={{ scale: 0.97 }} onClick={openNew}><Plus size={18} />{t('nav.newTicket')}</motion.button>
+            <motion.button className="btn btn-primary" whileTap={{ scale: 0.98 }} onClick={openNew}><Plus size={18} />{t('nav.newTicket')}</motion.button>
           </div>
         </div>
       )}

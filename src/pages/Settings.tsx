@@ -13,7 +13,7 @@ import { isPdf, safeName } from '../lib/image'
 import { useIsMobile } from '../lib/hooks'
 import { Button } from '../ui/Button'
 import { Input, Select, TagInput } from '../ui/Field'
-import { Avatar, Empty, ErrorBox, PillTabs, SkRows, StripeLoader, Switch } from '../ui/misc'
+import { Avatar, Empty, ErrorBox, PillTabs, SkRows, PageLoader, Switch } from '../ui/misc'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { UserCreateSheet } from './UserCreate'
@@ -37,7 +37,7 @@ export default function Settings() {
       <div style={{ overflowX: 'auto' }}>
         <PillTabs value={tab} onChange={(v) => setSp(v === 'company' ? {} : { tab: v }, { replace: true })} items={TABS.map((x) => ({ id: x, label: t(`st.tab.${x}`) }))} />
       </div>
-      {s.isError ? <ErrorBox error={s.error} onRetry={() => s.refetch()} /> : !s.data ? <StripeLoader /> : (
+      {s.isError ? <ErrorBox error={s.error} onRetry={() => s.refetch()} /> : !s.data ? <PageLoader /> : (
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
           {tab === 'company' && <CompanyTab s={s.data} />}
           {tab === 'hours' && <HoursTab s={s.data} />}

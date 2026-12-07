@@ -9,7 +9,7 @@ import { useSchedules } from '../lib/queries'
 import { addDays, todayW, weekStartOf } from '../lib/time'
 import { Button } from '../ui/Button'
 import { Textarea } from '../ui/Field'
-import { PillTabs, StripeLoader } from '../ui/misc'
+import { PillTabs, PageLoader } from '../ui/misc'
 import { ScheduleEditor, emptyWeek, invalidDays, isEmptyWeek, normalizeWeek } from '../ui/ScheduleEditor'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
@@ -46,7 +46,7 @@ export function MasterScheduleForm({ weekStart, onSaved, submitLabel }: { weekSt
     toast.ok(t('sc.submitted'))
     onSaved?.()
   }
-  if (sched.isLoading) return <StripeLoader />
+  if (sched.isLoading) return <PageLoader />
   return (
     <div className="col gap-16">
       <ScheduleEditor value={w} onChange={setW} weekStart={weekStart} lastWeek={prev ? prev.days : null} big />
@@ -65,7 +65,7 @@ export function MySchedule() {
   const row = sched.data?.find((s) => s.week_start === ws)
   return (
     <>
-      <h1 style={{ fontSize: 30 }}>{t('nav.schedule')}</h1>
+      <h1>{t('nav.schedule')}</h1>
       <PillTabs value={ws} onChange={setWs} items={[{ id: cur, label: t('common.thisWeek') }, { id: addDays(cur, 7), label: t('common.nextWeek') }]} />
       <p className="muted small">{fmtDay(ws, lang, { day: 'numeric', month: 'long' })} – {fmtDay(addDays(ws, 6), lang, { day: 'numeric', month: 'long' })} · {row ? t('sc.submittedAt', { date: fmtDateTime(row.submitted_at, lang) }) : t('sc.notFilled')}</p>
       <section className="card"><MasterScheduleForm key={ws} weekStart={ws} /></section>

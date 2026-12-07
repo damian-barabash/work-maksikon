@@ -90,9 +90,11 @@ export function JobHero({ x }: { x: Ticket }) {
         <div>
           <div className="jh-time">{x.scheduled_at ? wTime(x.scheduled_at) : '—'}</div>
           <div className="jh-sub">
-            {x.scheduled_at && !isToday && fmtDay(wDate(x.scheduled_at), lang, { weekday: 'long', day: 'numeric', month: 'long' })}
-            {isToday && mins !== null && x.status === 'scheduled' && (mins >= 0 ? t('mt.inMin', { n: mins }) : t('mt.late', { n: -mins }))}
-            {' · '}{t('mt.duration', { n: x.duration_min })}
+            {[
+              x.scheduled_at && !isToday ? fmtDay(wDate(x.scheduled_at), lang, { weekday: 'long', day: 'numeric', month: 'long' }) : '',
+              isToday && mins !== null && x.status === 'scheduled' ? (mins >= 0 ? t('mt.inMin', { n: mins }) : t('mt.late', { n: -mins })) : '',
+              t('mt.duration', { n: x.duration_min }),
+            ].filter(Boolean).join(' · ')}
           </div>
         </div>
         <StatusBadge status={x.status} pill />

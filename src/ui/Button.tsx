@@ -14,7 +14,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <motion.button
       ref={ref} type={type} className={cls} disabled={disabled || loading} aria-busy={loading || undefined}
-      whileTap={disabled || loading ? undefined : { scale: 0.97 }} transition={{ type: 'spring', stiffness: 600, damping: 30 }}
+      whileTap={disabled || loading ? undefined : { scale: 0.97 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
       {...rest}
     >
       <span className="btn-label">{icon}{children}</span>

@@ -1,10 +1,10 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { useMasterState, usePeople } from '../lib/queries'
-import { Avatar, ErrorBox, StripeLoader, SuccessCheck } from '../ui/misc'
+import { Avatar, ErrorBox, PageLoader, SuccessCheck } from '../ui/misc'
 import { Button } from '../ui/Button'
 import { ConnPill } from '../shell/ConnPill'
 import { MASTER_NAV, isActive } from '../shell/nav'
@@ -38,18 +38,17 @@ export default function MasterApp() {
     else localStorage.setItem(seenKey, '1')
   }, [verified, verifiedAt, seenKey])
 
-  if (st.isLoading) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><StripeLoader /></div>
+  if (st.isLoading) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><PageLoader /></div>
   if (st.isError || !st.data) return <div style={{ padding: 16 }}><ErrorBox error={st.error} onRetry={() => st.refetch()} /></div>
 
   if (celebrate) {
     return (
       <div className="celebrate">
-        <motion.div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 18, maxWidth: 420 }} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
-          <div className="celebrate-stripes" aria-hidden />
-          <SuccessCheck size={120} color="#fff" />
-          <h1 style={{ fontSize: 40 }}>{t('ob.verifiedTitle')}</h1>
-          <p style={{ fontSize: 18, opacity: 0.9 }}>{t('ob.verifiedText')}</p>
-          <Button variant="white" size="xl" block onClick={() => { localStorage.setItem(seenKey, '1'); setCelebrate(false) }}>{t('ob.go')}</Button>
+        <motion.div className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 18, maxWidth: 420 }} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
+          <SuccessCheck size={96} />
+          <h1 style={{ fontSize: 32 }}>{t('ob.verifiedTitle')}</h1>
+          <p className="muted" style={{ fontSize: 17 }}>{t('ob.verifiedText')}</p>
+          <Button variant="primary" size="xl" block onClick={() => { localStorage.setItem(seenKey, '1'); setCelebrate(false) }}>{t('ob.go')}</Button>
         </motion.div>
       </div>
     )
@@ -97,11 +96,10 @@ function MasterShell({ children, gateLink }: { children: ReactNode; gateLink?: b
         <Link to="/profil" aria-label={t('nav.profileShort')}><Avatar name={profile?.full_name} url={profile?.avatar_url} /></Link>
       </header>
       <main className="m-content">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={loc.pathname} className="page" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.18 }}>
-            {children}
-          </motion.div>
-        </AnimatePresence>
+        {/* enter-only: route children change immediately, an exit animation could hang on a blank screen */}
+        <motion.div key={loc.pathname} className="page" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.18 }}>
+          {children}
+        </motion.div>
       </main>
       {!limited && (
         <nav className="tabbar" aria-label={t('nav.menu')}>
@@ -109,7 +107,7 @@ function MasterShell({ children, gateLink }: { children: ReactNode; gateLink?: b
             const on = isActive(i.to, loc.pathname)
             return (
               <NavLink key={i.to} to={i.to} end={i.to === '/'} className={`tab${on ? ' on' : ''}`}>
-                {on && <motion.span layoutId="mtab-ind" className="tab-ind" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
+                {on && <motion.span layoutId="mtab-ind" className="tab-ind" transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} />}
                 <motion.span animate={{ scale: on ? 1.08 : 1 }} style={{ display: 'grid' }}><i.icon /></motion.span>
                 <span className="tab-lbl">{t(i.key)}</span>
               </NavLink>

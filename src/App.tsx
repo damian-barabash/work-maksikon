@@ -1,13 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'motion/react'
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy as reactLazy, Suspense, type ComponentType, type ReactNode } from 'react'
+
+// After a deploy old chunk names disappear: reload once to fetch the fresh build instead of a blank page
+function lazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  return reactLazy(() =>
+    load()
+      .then((m) => { sessionStorage.removeItem('mk-chunk-reload'); return m })
+      .catch((e) => {
+        if (!sessionStorage.getItem('mk-chunk-reload')) { sessionStorage.setItem('mk-chunk-reload', '1'); location.reload(); return new Promise<never>(() => {}) }
+        throw e
+      }),
+  )
+}
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { AuthProvider, useAuth } from './lib/auth'
 import { I18nProvider } from './lib/i18n'
 import { RealtimeProvider } from './lib/realtime'
 import { ToastProvider } from './ui/Toast'
 import { ConfirmProvider } from './ui/Confirm'
-import { StripeLoader } from './ui/misc'
+import { PageLoader } from './ui/misc'
 import { StaffShell } from './shell/StaffShell'
 import { Login } from './pages/Login'
 import { SetPassword } from './pages/SetPassword'
@@ -37,10 +49,10 @@ function Gate() {
   const { ready, session, profile, recovery, role } = useAuth()
   const loc = useLocation()
   if (recovery || loc.pathname.startsWith('/set-password')) return <SetPassword />
-  if (!ready) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><StripeLoader /></div>
+  if (!ready) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><PageLoader /></div>
   if (!session || !profile) return <Login />
 
-  const lazyPage = (el: ReactNode) => <Suspense fallback={<StripeLoader />}>{el}</Suspense>
+  const lazyPage = (el: ReactNode) => <Suspense fallback={<PageLoader />}>{el}</Suspense>
 
   if (role === 'master') return <RealtimeProvider>{lazyPage(<MasterApp />)}</RealtimeProvider>
 
@@ -48,7 +60,7 @@ function Gate() {
   return (
     <RealtimeProvider>
       <StaffShell>
-        <Suspense fallback={<StripeLoader />}>
+        <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/zlecenia" element={<Tickets />} />

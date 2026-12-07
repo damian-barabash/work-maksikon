@@ -1,24 +1,19 @@
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useT } from '../lib/i18n'
 
-export function AuthLayout({ children }: { children: ReactNode }) {
-  const { t } = useT()
+export function AuthLayout({ children, foot }: { children: ReactNode; foot?: ReactNode }) {
   return (
     <div className="auth">
-      <motion.section className="auth-art" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-        <img className="logo" src="/brand/Primary-White.svg" alt="Maksikon" />
-        <motion.div className="diag" aria-hidden initial={{ x: 80, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.15, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }} />
-        <div>
-          <div className="big">{t('auth.tagline')}</div>
-          <div className="lbl mt-16">NAPRAWY / MONTAŻ / SERWIS DOMOWY</div>
+      <section className="auth-side">
+        <img className="auth-logo" src="/brand/Primary-Grafit.svg" alt="Maksikon" />
+        <div className="auth-center">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} style={{ width: 'min(420px, 100%)' }}>
+            <div className="auth-card"><div className="auth-box">{children}</div></div>
+            {foot && <div className="auth-foot">{foot}</div>}
+          </motion.div>
         </div>
-      </motion.section>
-      <section className="auth-form">
-        <motion.div className="auth-box" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 }}>
-          {children}
-        </motion.div>
       </section>
+      <div className="auth-photo" aria-hidden><img src="/img/login.webp" alt="" /></div>
     </div>
   )
 }

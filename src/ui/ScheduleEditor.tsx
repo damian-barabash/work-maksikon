@@ -61,7 +61,7 @@ export function ScheduleEditor({ value, onChange, weekStart, lastWeek, big }: { 
                   <span className="xs muted">{fmtDay(date, lang, { day: 'numeric', month: 'short' })}</span>
                 </div>
                 <button type="button" role="switch" aria-checked={!off} className="switch" onClick={() => setDay(k, off ? [{ from: '08:00', to: '16:00' }] : [])} aria-label={`${t(`day.${k}`)}: ${off ? t('sc.dayOff') : ''}`}>
-                  <span className="track"><motion.span layout className="knob" transition={{ type: 'spring', stiffness: 700, damping: 35 }} /></span>
+                  <span className="track"><motion.span layout className="knob" transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} /></span>
                   <span className="lbl small" style={{ minWidth: 54 }}>{off ? t('sc.dayOff') : ''}</span>
                 </button>
               </div>
