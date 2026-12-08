@@ -1,5 +1,5 @@
 // Public API for maksikon.pl (deployed with --no-verify-jwt; callers send the publishable key).
-// actions: estimate · ticket (step 1) · update (step 2) · ping · slots · apply · recover
+// actions: estimate · ticket (step 1) · update (step 2) · ping · slots · apply · recover · link (resend order link)
 import Anthropic from 'npm:@anthropic-ai/sdk@0.71.0'
 import { clientIp, cors, json, PANEL_URL, service, sha256 } from '../_shared/http.ts'
 
@@ -8,13 +8,13 @@ const MODEL = 'claude-haiku-5-5'
 const LANGS = ['pl', 'en', 'ru']
 
 // ───────────────────────── catalogue cache (5 min) ─────────────────────────
-type Svc = { id: string; code: number; unit: string; price_min: number | null; price_max: number | null; price_from: boolean; name: Record<string, string>; extra_note: Record<string, string>; keywords: string; trade: string; cat: Record<string, string> }
+type Svc = { id: string; code: number; unit: string; price_min: number | null; price_max: number | null; price_from: boolean; included_min: number; hourly_rate: number; name: Record<string, string>; extra_note: Record<string, string>; keywords: string; trade: string; cat: Record<string, string> }
 let CAT: { at: number; list: Svc[]; settings: any; prompt: string } | null = null
 
 async function catalogue() {
   if (CAT && Date.now() - CAT.at < 300_000) return CAT
   const [{ data: s }, { data: settings }] = await Promise.all([
-    db.from('services').select('id, code, unit, price_min, price_max, price_from, name, extra_note, keywords, service_categories!inner(name, trade, is_active)').eq('is_active', true).eq('service_categories.is_active', true).order('code'),
+    db.from('services').select('id, code, unit, price_min, price_max, price_from, included_min, hourly_rate, name, extra_note, keywords, service_categories!inner(name, trade, is_active)').eq('is_active', true).eq('service_categories.is_active', true).order('code'),
     db.from('settings').select('*').eq('id', 1).single(),
   ])
   if (!settings || !s?.length) throw new Error('catalogue unavailable')
@@ -57,29 +57,35 @@ const SCHEMA = {
 
 type AiOut = { items: { code: number; qty: number | null }[]; needs: { code: number; question: string } | null; urgent: boolean; trade: string; summary: string; out_of_scope: boolean }
 
-const floor10 = (n: number) => Math.floor(n / 10) * 10
-const ceil10 = (n: number) => Math.ceil(n / 10) * 10
-
-/** Server-side price range — prices always come from the DB, never from the model. */
+/** Server-side exact price — prices always come from the DB, never from the model.
+ *  price = Σ qty × service price (covers `included_min` of work, default 90 min).
+ *  Extra (shown small on the site): dojazd up to travel_fee, materials trip fee, overtime per started step at hourly_rate. */
 function priceUp(ai: AiOut, lang: string, cat: NonNullable<typeof CAT>) {
-  const spread = 1 + Number(cat.settings.estimate_spread_pct ?? 35) / 100
-  const travel = Number(cat.settings.travel_fee ?? 50)
+  const st = cat.settings
   const byCode = new Map(cat.list.map((s) => [s.code, s]))
-  let low = 0, high = 0, individual = false
+  let price = 0, individual = false, included = 0, rate = 0
   const items = ai.items.map((i) => byCode.get(i.code) ? { i, s: byCode.get(i.code)! } : null).filter(Boolean).slice(0, 4).map(({ i, s }: any) => {
     const qtyKnown = i.qty != null && i.qty > 0
     const qty = qtyKnown ? Math.min(Number(i.qty), 10000) : 1
-    const unitMin = s.price_min == null ? null : Number(s.price_min)
-    const unitMax = unitMin == null ? null : s.price_max != null ? Number(s.price_max) : s.price_from ? Math.round(unitMin * spread) : unitMin
-    if (unitMin == null) individual = true
-    else { low += qty * unitMin; high += qty * unitMax! }
-    return { code: s.code, name: s.name[lang] ?? s.name.pl, unit: s.unit, qty, qty_known: qtyKnown || !['m2', 'mb', 'godz'].includes(s.unit), unit_min: unitMin, unit_max: unitMax, from: s.price_from, extra: s.extra_note?.[lang] ?? s.extra_note?.pl ?? null }
+    const unitPrice = s.price_min == null ? null : Number(s.price_min)
+    if (unitPrice == null) individual = true
+    else price += qty * unitPrice
+    included = Math.max(included, Number(s.included_min ?? 0))
+    rate = Math.max(rate, Number(s.hourly_rate ?? 0))
+    return { code: s.code, name: s.name[lang] ?? s.name.pl, unit: s.unit, qty, qty_known: qtyKnown || !['m2', 'mb', 'godz'].includes(s.unit), unit_price: unitPrice, included_min: Number(s.included_min), hourly_rate: Number(s.hourly_rate), extra: s.extra_note?.[lang] ?? s.extra_note?.pl ?? null }
   })
   const needs = ai.needs && byCode.has(ai.needs.code) ? { code: ai.needs.code, unit: byCode.get(ai.needs.code)!.unit, question: ai.needs.question } : null
-  const has = items.some((x) => x.unit_min != null)
+  const has = items.some((x) => x.unit_price != null)
+  const p = has ? Math.round(price) : null
   return {
-    items, needs, individual, travel_fee: travel,
-    low: has ? floor10(low + travel) : null, high: has ? ceil10(high + travel) : null,
+    items, needs, individual,
+    price: p, low: p, high: p, // low/high kept for older clients
+    included_min: included || Number(st.default_included_min ?? 90),
+    hourly_rate: rate || Number(st.default_hourly_rate ?? 100),
+    overtime_step_min: Number(st.overtime_step_min ?? 60),
+    travel_fee: Number(st.travel_fee ?? 30), // maximum dojazd
+    materials_trip_fee: Number(st.materials_trip_fee ?? 70),
+    materials_trip_min: Number(st.materials_trip_min ?? 70),
     urgent: !!ai.urgent, trade: ai.trade, summary: ai.summary, out_of_scope: !!ai.out_of_scope || items.length === 0,
   }
 }
@@ -143,7 +149,6 @@ const s = (v: unknown, max = 300) => (typeof v === 'string' ? v.trim().slice(0, 
 const phoneOk = (p: string) => /^\+?[0-9][0-9 ()-]{7,18}$/.test(p) && p.replace(/\D/g, '').length >= 9
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)
 const randHex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('')
-const randPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0')
 
 function dataUrl(d: unknown): { bytes: Uint8Array; type: string } | null {
   const m = typeof d === 'string' ? d.match(/^data:([\w/+.-]+);base64,(.+)$/) : null
@@ -158,7 +163,7 @@ async function recalc(items: unknown, lang: string) {
   const cat = await catalogue()
   const ai: AiOut = { items: items.slice(0, 4).map((i: any) => ({ code: Number(i.code), qty: i.qty == null ? null : Number(i.qty) })), needs: null, urgent: false, trade: '', summary: '', out_of_scope: false }
   const r = priceUp(ai, lang, cat)
-  return { items: r.items.map((i) => ({ code: i.code, name: i.name, qty: i.qty, unit: i.unit })), low: r.low, high: r.high, individual: r.individual }
+  return { items: r.items.map((i) => ({ code: i.code, name: i.name, qty: i.qty, unit: i.unit, unit_price: i.unit_price })), price: r.price, low: r.price, high: r.price, included_min: r.included_min, hourly_rate: r.hourly_rate, individual: r.individual }
 }
 
 // ───────────────────────── step 1: create ticket ─────────────────────────
@@ -183,10 +188,10 @@ async function ticket(body: any, ipHash: string) {
       description, phone, lang, email: s(body.email, 200) || null, urgent: !!body.urgent, trade,
       estimate: est ? { ...est, summary: s(body.summary, 200) || null } : null,
     },
-    p_pin: randPin(), p_token: token,
+    p_token: token,
   })
   if (error) { console.error(error); return json({ ok: false, error: 'server' }, 500) }
-  return json({ ok: true, number: data.number, token })
+  return json({ ok: true, number: data.number, token, view: data.view_token })
 }
 
 // ───────────────────────── step 2: details / slot / master ─────────────────────────
@@ -212,11 +217,11 @@ async function update(body: any) {
   if (error) { console.error(error); return json({ ok: false, error: 'server' }, 500) }
   if (data?.error) return json({ ok: false, error: data.error }, 403)
 
-  // photos (max 3 total, ≤ 2 MB each)
+  // photos (max 6 total, ≤ 2.5 MB each)
   if (Array.isArray(body.photos) && body.photos.length) {
     const { data: t } = await db.from('tickets').select('id, photos').eq('number', number.toUpperCase()).single()
     const paths: string[] = [...(t!.photos ?? [])]
-    for (const ph of body.photos.slice(0, Math.max(0, 3 - paths.length))) {
+    for (const ph of body.photos.slice(0, Math.max(0, 6 - paths.length))) {
       const f = dataUrl(ph)
       if (!f || !f.type.startsWith('image/') || f.bytes.length > 2_500_000) continue
       const path = `${number.toUpperCase()}/${Date.now()}-${randHex(3)}.${EXT[f.type] ?? 'jpg'}`
@@ -225,7 +230,8 @@ async function update(body: any) {
     }
     await db.rpc('ticket_set_photos', { p_id: t!.id, p_photos: paths })
   }
-  return json({ ok: true, pin_sent: !!data.pin_sent })
+  const { data: ph } = await db.from('tickets').select('photos').eq('number', number.toUpperCase()).single()
+  return json({ ok: true, link_sent: !!data.link_sent, email: data.email ?? null, photos: (ph?.photos ?? []).length })
 }
 
 async function ping(body: any) {
@@ -278,6 +284,19 @@ async function apply(body: any, ipHash: string) {
   return json({ ok: true })
 }
 
+// ───────────────────────── resend the private order link ─────────────────────────
+async function link(body: any, ipHash: string) {
+  const number = s(body.number, 20).toUpperCase(), email = s(body.email, 200).toLowerCase()
+  if (!/^MK-\d{4}-\d{4}$/.test(number) || !emailOk(email)) return json({ ok: false, error: 'validation' }, 400)
+  const { data: allowed } = await db.rpc('rate_check', { p_ip: ipHash, p_kind: 'link', p_limit: 5, p_window: '1 hour' })
+  if (!allowed) return json({ ok: false, error: 'rate_limited' }, 429)
+  const { data: t } = await db.from('tickets').select('number, view_token, email, lang, client_name').eq('number', number).maybeSingle()
+  if (t?.email && t.email.toLowerCase() === email) {
+    await db.rpc('enqueue_mail', { p_to: email, p_template: 'client_link', p_lang: t.lang, p_data: { number: t.number, token: t.view_token, client_name: t.client_name } })
+  }
+  return json({ ok: true }) // same answer whether or not it matched
+}
+
 // ───────────────────────── password recovery (panel) ─────────────────────────
 async function recover(body: any, ipHash: string) {
   const email = s(body.email, 200).toLowerCase()
@@ -307,6 +326,7 @@ Deno.serve(async (req) => {
       case 'slots': return await slots(body)
       case 'apply': return await apply(body, ipHash)
       case 'recover': return await recover(body, ipHash)
+      case 'link': return await link(body, ipHash)
       default: return json({ ok: false, error: 'unknown_action' }, 400)
     }
   } catch (e) {

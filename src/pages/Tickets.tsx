@@ -7,7 +7,7 @@ import { statusKey, useT } from '../lib/i18n'
 import { fmtMoney } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { errKey } from '../lib/errors'
-import { OPEN_STATUSES, useGeo, usePeople, useTickets } from '../lib/queries'
+import { OPEN_STATUSES, listPrice, useGeo, usePeople, useTickets } from '../lib/queries'
 import { useLive } from '../lib/realtime'
 import { useDebounced, useIsMobile } from '../lib/hooks'
 import { districtName } from '../lib/ticket'
@@ -188,7 +188,7 @@ export default function Tickets() {
                         <td className="nowrap">{districtName(x.district, geo.data?.districts) || <span className="faint">—</span>}</td>
                         <td className="nowrap">{x.scheduled_at ? fmtDateTimeShort(x.scheduled_at, lang) : x.requested_at ? <span className="tag kobalt">{fmtDateTimeShort(x.requested_at, lang)}</span> : <span className="faint">—</span>}</td>
                         <td>{mp ? <span className="row gap-6 nowrap"><Avatar size="sm" name={mp.full_name} url={mp.avatar_url} />{mp.full_name.split(' ')[0]}</span> : <span className="faint">—</span>}</td>
-                        <td className="r num">{x.agreed_price != null ? fmtMoney(x.agreed_price) : x.ai_estimate?.low != null ? <span className="muted">{x.ai_estimate.low}–{fmtMoney(x.ai_estimate.high, { decimals: 0 })}</span> : <span className="faint">—</span>}</td>
+                        <td className="r num"><PriceCell x={x} /></td>
                         <td className="r nowrap muted">{fmtDateTimeShort(x.created_at, lang)}</td>
                       </motion.tr>
                     )
@@ -259,6 +259,7 @@ function Board({ list, showCancelled }: { list: Ticket[]; showCancelled: boolean
                       {x.status === 'new' ? <LiveStatus ticket={x} /> : null}
                       {x.scheduled_at && <span className="tag">{fmtDateTimeShort(x.scheduled_at, lang)}</span>}
                       {mp && <span className="row gap-4"><Avatar size="sm" name={mp.full_name} url={mp.avatar_url} />{mp.full_name.split(' ')[0]}</span>}
+                      {listPrice(x) != null && <span className="tag num" style={{ marginLeft: 'auto' }}>{fmtMoney(listPrice(x))}</span>}
                     </div>
                   </div>
                   </motion.div>
@@ -271,4 +272,13 @@ function Board({ list, showCancelled }: { list: Ticket[]; showCancelled: boolean
       })}
     </div>
   )
+}
+
+/** exact price: final (when closed) or the service price; source shown as a hint */
+export function PriceCell({ x }: { x: Ticket }) {
+  const { t } = useT()
+  const v = listPrice(x)
+  if (v == null) return <span className="faint">—</span>
+  if (x.final_price != null) return <span className="strong" title={t('pc.final')}>{fmtMoney(v)}</span>
+  return <span className={x.agreed_price != null ? '' : 'muted'} title={x.agreed_price != null ? t('pc.fromAgreed') : t('pc.fromEstimate')}>{fmtMoney(v)}</span>
 }

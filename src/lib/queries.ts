@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { supabase } from './supabase'
+import { SUPABASE_URL, supabase } from './supabase'
 import { must } from './errors'
 import { useAuth } from './auth'
 import type {
-  Application, Balance, Category, City, District, JobReport, Master, MasterFull, MasterState, Outbox, Profile,
+  PriceBreakdown, Application, Balance, Category, City, District, JobReport, Master, MasterFull, MasterState, Outbox, Profile,
   Schedule, Service, Settings, Settlement, Ticket, TicketEvent,
 } from './types'
 import { addDays, dayRangeIso } from './time'
@@ -11,11 +11,16 @@ import { addDays, dayRangeIso } from './time'
 const num = (v: unknown) => (v === null || v === undefined ? v : Number(v)) as number
 
 // numeric columns come back as strings from PostgREST → normalize
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 const normTicket = (t: Ticket): Ticket => ({
   ...t,
-  agreed_price: t.agreed_price === null ? null : Number(t.agreed_price),
+  agreed_price: numOrNull(t.agreed_price),
+  final_price: numOrNull(t.final_price),
+  travel_fee: numOrNull(t.travel_fee),
+  materials_trip: !!t.materials_trip,
   details: t.details ?? {},
   photos: t.photos ?? [],
+  after_photos: t.after_photos ?? [],
 })
 const normReport = (r: JobReport): JobReport => ({
   ...r,
@@ -38,7 +43,12 @@ export function useSettings() {
     queryKey: ['settings'], staleTime: LONG,
     queryFn: async () => {
       const s = must(await supabase.from('settings').select('*').eq('id', 1).single()) as Settings
-      return { ...s, default_commission_pct: Number(s.default_commission_pct), travel_fee: Number(s.travel_fee), estimate_spread_pct: Number(s.estimate_spread_pct) }
+      return {
+        ...s, default_commission_pct: Number(s.default_commission_pct), travel_fee: Number(s.travel_fee), estimate_spread_pct: Number(s.estimate_spread_pct),
+        materials_trip_fee: Number(s.materials_trip_fee ?? 70), materials_trip_min: Number(s.materials_trip_min ?? 70),
+        overtime_step_min: Number(s.overtime_step_min ?? 60) as Settings['overtime_step_min'],
+        default_included_min: Number(s.default_included_min ?? 90), default_hourly_rate: Number(s.default_hourly_rate ?? 100),
+      }
     },
   })
 }
@@ -66,6 +76,7 @@ export function useCatalog(enabled = true) {
       ])
       const services = (must(s) as Service[]).map((x) => ({
         ...x, price_min: x.price_min === null ? null : Number(x.price_min), price_max: x.price_max === null ? null : Number(x.price_max),
+        included_min: Number(x.included_min ?? 90), hourly_rate: Number(x.hourly_rate ?? 100),
       }))
       return { categories: must(c) as Category[], services }
     },
@@ -82,12 +93,15 @@ export function usePeople() {
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('masters').select('*'),
       ])
-      const profiles = must(p) as Profile[]
+      const everyone = must(p) as Profile[]
+      // closed accounts (deleted_at) stay resolvable by id (history) but are hidden from every list
+      const profiles = everyone.filter((x) => !x.deleted_at)
+      const live = new Set(profiles.map((x) => x.id))
       const masters = (must(m) as Master[]).map((x) => ({ ...x, commission_pct: x.commission_pct === null ? null : Number(x.commission_pct), rating_avg: x.rating_avg === null ? null : Number(x.rating_avg) }))
-      const byId = new Map(profiles.map((x) => [x.id, x]))
-      const full: MasterFull[] = masters.filter((x) => byId.has(x.id)).map((x) => ({ ...x, profile: byId.get(x.id)! }))
-      full.sort((a, b) => a.profile.full_name.localeCompare(b.profile.full_name, 'pl'))
-      return { profiles, byId, masters: full, masterById: new Map(full.map((x) => [x.id, x])) }
+      const byId = new Map(everyone.map((x) => [x.id, x]))
+      const all: MasterFull[] = masters.filter((x) => byId.has(x.id)).map((x) => ({ ...x, profile: byId.get(x.id)! }))
+      all.sort((a, b) => a.profile.full_name.localeCompare(b.profile.full_name, 'pl'))
+      return { profiles, byId, masters: all.filter((x) => live.has(x.id)), masterById: new Map(all.map((x) => [x.id, x])) }
     },
   })
 }
@@ -255,3 +269,49 @@ export function useScheduledTickets(from: string, to: string) {
   })
 }
 export const weekRange = (ws: string) => [ws, addDays(ws, 6)] as const
+
+/** service price of a ticket (without dojazd): office override, else the estimate's exact price */
+export function servicePrice(t: Ticket): number | null {
+  if (t.agreed_price != null) return t.agreed_price
+  const e = t.ai_estimate
+  const v = e?.price ?? e?.low
+  return v == null ? null : Number(v)
+}
+/** price to show in lists: final when the job is closed, else the service price */
+export const listPrice = (t: Ticket) => (t.final_price != null ? t.final_price : servicePrice(t))
+
+export const JOB_PHOTOS_URL = `${SUPABASE_URL}/storage/v1/object/public/job-photos/`
+export const jobPhotoUrl = (path: string) => JOB_PHOTOS_URL + path.split('/').map(encodeURIComponent).join('/')
+
+const normBreakdown = (b: Record<string, unknown> | null): PriceBreakdown | null => {
+  if (!b) return null
+  const o = { ...b } as Record<string, unknown>
+  for (const k of ['base', 'travel', 'travel_max', 'trip', 'trip_fee', 'trip_min', 'included_min', 'allowed_min', 'worked_min', 'extra_min', 'overtime_step_min', 'overtime_units', 'hourly_rate', 'overtime', 'total', 'materials_client'])
+    if (o[k] !== undefined && o[k] !== null) o[k] = Number(o[k])
+  return o as unknown as PriceBreakdown
+}
+export const normPrice = normBreakdown
+
+/** live price for a ticket (`ticket_price_preview`, staff or its master). `travel` = dojazd the master plans to charge. */
+export function usePricePreview(ticketId: string | undefined, opts: { travel?: number | null; enabled?: boolean; dep?: unknown } = {}) {
+  const { travel = null, enabled = true, dep } = opts
+  return useQuery({
+    queryKey: ['pricePreview', ticketId, travel, dep ?? null], enabled: !!ticketId && enabled, staleTime: 20_000,
+    placeholderData: (prev) => prev,
+    queryFn: async () => normBreakdown(must(await supabase.rpc('ticket_price_preview', { p_ticket: ticketId, p_travel: travel })) as Record<string, unknown> | null),
+  })
+}
+
+/** recompute a breakdown locally for "now" (timer ticks every second without asking the server) */
+export function livePrice(pv: PriceBreakdown, t: Pick<Ticket, 'work_started_at' | 'work_finished_at' | 'materials_trip'>, now: number, travel?: number): PriceBreakdown {
+  const end = t.work_finished_at ? new Date(t.work_finished_at).getTime() : now
+  const worked = t.work_started_at ? Math.max(0, Math.ceil((end - new Date(t.work_started_at).getTime()) / 60000)) : 0
+  const trip = t.materials_trip ? pv.trip_fee : 0
+  const allowed = pv.included_min + (t.materials_trip ? pv.trip_min : 0)
+  const extra = Math.max(0, worked - allowed)
+  const step = pv.overtime_step_min || 60
+  const units = Math.ceil(extra / step)
+  const overtime = Math.round(units * pv.hourly_rate * step / 60 * 100) / 100
+  const tr = travel ?? pv.travel
+  return { ...pv, travel: tr, materials_trip: t.materials_trip, trip, allowed_min: allowed, worked_min: worked, extra_min: extra, overtime_units: units, overtime, total: pv.base + tr + trip + overtime }
+}

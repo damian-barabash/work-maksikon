@@ -16,9 +16,6 @@ import { MasterTicket } from './MasterTicket'
 import { Earnings } from './Earnings'
 import { MySchedule } from './MySchedule'
 import Profile from '../pages/Profile'
-import { ReportSuccess, reportEvents } from './ReportForm'
-import { Sheet } from '../ui/Sheet'
-import type { JobReport } from '../lib/types'
 
 export default function MasterApp() {
   const st = useMasterState()
@@ -81,12 +78,6 @@ function MasterShell({ children, gateLink }: { children: ReactNode; gateLink?: b
   const { profile } = useAuth()
   const loc = useLocation()
   const limited = gateLink && (loc.pathname.startsWith('/dzis') || loc.pathname.startsWith('/zlecenia/'))
-  const [done, setDone] = useState<JobReport | null>(null)
-  useEffect(() => {
-    const h = (e: Event) => setDone((e as CustomEvent<JobReport>).detail)
-    reportEvents.addEventListener('done', h)
-    return () => reportEvents.removeEventListener('done', h)
-  }, [])
   return (
     <div className="m-shell master">
       <header className="m-head">
@@ -115,9 +106,6 @@ function MasterShell({ children, gateLink }: { children: ReactNode; gateLink?: b
           })}
         </nav>
       )}
-      <Sheet open={!!done} onClose={() => setDone(null)} title={t('rp.title')}>
-        {done && <ReportSuccess done={done} onClose={() => setDone(null)} />}
-      </Sheet>
       {limited && (
         <div className="tabbar" style={{ display: 'flex', alignItems: 'center', padding: '0 12px' }}>
           <Link to="/" className="btn btn-primary btn-block btn-lg">{t('wg.title')}</Link>

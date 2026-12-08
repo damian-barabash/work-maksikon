@@ -3,7 +3,9 @@ import { ArrowLeft, Mail, MapPin, MessageSquare, Navigation, Phone } from 'lucid
 import { Link, useParams } from 'react-router'
 import { useT } from '../lib/i18n'
 import { fmtDateTime, fmtMoney, mapsHref, smsHref, telHref } from '../lib/format'
-import { useGeo, useReport, useSignedUrls, useTicket } from '../lib/queries'
+import { jobPhotoUrl, servicePrice, useGeo, usePricePreview, useReport, useSignedUrls, useTicket } from '../lib/queries'
+import { PhotoGrid } from '../ui/Photos'
+import { PriceRows, PriceTerms } from '../ui/PriceBox'
 import { fullAddress } from '../lib/ticket'
 import { Empty, StatusBadge, PageLoader } from '../ui/misc'
 import { JobActions } from './jobs'
@@ -19,6 +21,7 @@ export function MasterTicket() {
   const x = q.data
   const photos = useSignedUrls('ticket-photos', x?.photos ?? [])
   const report = useReport(x?.id, x?.status === 'done')
+  const pv = usePricePreview(x?.id, { enabled: !!x && x.status !== 'done' && x.status !== 'cancelled' })
   if (q.isLoading && !x) return <PageLoader />
   if (!x) return <div className="card"><Empty title={t('tk.notFound')} action={<Link to="/" className="btn btn-dark">{t('misc.toHome')}</Link>} /></div>
   const addr = fullAddress(x, geo.data?.cities, geo.data?.districts)
@@ -37,14 +40,20 @@ export function MasterTicket() {
         {x.urgent && <span className="tag urgent" style={{ alignSelf: 'flex-start' }}>{t('tk.urgentTag')}</span>}
         <p className="td-desc" style={{ fontSize: 17 }}>{x.description}</p>
         {x.photos.length > 0 && (
-          <div className="thumbs">{photos.data?.map((p) => p.url && <a key={p.path} className="thumb" href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" /></a>)}</div>
+          <PhotoGrid size={92} loading={photos.isLoading} photos={x.photos.map((p) => ({ key: p, url: photos.data?.find((d) => d.path === p)?.url ?? null }))} />
         )}
-        {(x.agreed_price != null || x.ai_estimate?.low != null) && (
+        {x.status === 'done' && x.price_breakdown ? (
+          <PriceRows b={x.price_breakdown} title={t('mt.finalPrice')} big />
+        ) : servicePrice(x) != null && (
           <div className="panel">
-            <div className="small muted">{x.agreed_price != null ? t('mt.agreed') : t('mt.estimate')}</div>
-            <div className="display strong" style={{ fontSize: 28 }}>{x.agreed_price != null ? fmtMoney(x.agreed_price) : `${fmtMoney(x.ai_estimate!.low, { decimals: 0 })} – ${fmtMoney(x.ai_estimate!.high, { decimals: 0 })}`}</div>
+            <div className="small muted">{t('mt.servicePrice')}</div>
+            <div className="display strong" style={{ fontSize: 28 }}>{fmtMoney(x.final_price ?? servicePrice(x))}</div>
+            {pv.data && <PriceTerms included={pv.data.included_min} rate={pv.data.hourly_rate} travel={pv.data.travel_max} trip={pv.data.trip_fee} />}
             {x.price_note && <div className="small mt-4">{x.price_note}</div>}
           </div>
+        )}
+        {x.after_photos.length > 0 && (
+          <div><div className="xs muted mb-6">{t('rz.afterPhotos')}</div><PhotoGrid size={92} photos={x.after_photos.map((p) => ({ key: p, url: jobPhotoUrl(p) }))} /></div>
         )}
         {details.length > 0 && (
           <dl className="kv">{details.map(([k, v]) => <Fragment key={k}><dt>{t(`det.${k}` as DictKey)}</dt><dd>{typeof v === 'boolean' ? (v ? t('common.yes') : t('common.no')) : String(v)}</dd></Fragment>)}</dl>

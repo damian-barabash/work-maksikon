@@ -18,6 +18,10 @@ export interface Profile {
   is_active: boolean
   lang: Lang
   created_at: string
+  /** "Główny administrator" — cannot be deleted / demoted */
+  is_owner: boolean
+  /** closed account (kept for history) — hide in lists */
+  deleted_at: string | null
 }
 
 export interface Master {
@@ -65,7 +69,36 @@ export interface EstimateItem {
   qty?: number
   unit_min?: number
   unit_max?: number
+  unit_price?: number
   service_id?: string
+}
+
+/** server price calculation (`ticket_price`), stored in tickets.price_breakdown when done */
+export interface PriceBreakdown {
+  base: number
+  base_source: 'agreed' | 'estimate'
+  travel: number
+  travel_max: number
+  materials_trip: boolean
+  trip: number
+  trip_fee: number
+  trip_min: number
+  included_min: number
+  allowed_min: number
+  worked_min: number
+  extra_min: number
+  overtime_step_min: number
+  overtime_units: number
+  hourly_rate: number
+  overtime: number
+  total: number
+  method?: 'cash' | 'card'
+  materials_client?: number
+}
+
+export interface TicketEstimate {
+  items?: EstimateItem[]; low?: number; high?: number; price?: number; included_min?: number; hourly_rate?: number
+  urgent?: boolean; trade?: string; summary?: string; individual?: boolean
 }
 
 export interface Ticket {
@@ -86,7 +119,7 @@ export interface Ticket {
   preferred_time: string | null
   photos: string[]
   trade: Trade | null
-  ai_estimate: { items?: EstimateItem[]; low?: number; high?: number; urgent?: boolean; trade?: string; summary?: string } | null
+  ai_estimate: TicketEstimate | null
   agreed_price: number | null
   price_note: string | null
   master_id: string | null
@@ -105,6 +138,17 @@ export interface Ticket {
   requested_window_min: number
   preferred_master_id: string | null
   details: TicketDetails
+  view_token?: string
+  work_started_at: string | null
+  work_finished_at: string | null
+  materials_trip: boolean
+  materials_trip_at: string | null
+  /** dojazd charged by the master (≤ settings.travel_fee) */
+  travel_fee: number | null
+  final_price: number | null
+  price_breakdown: PriceBreakdown | null
+  /** "after" photos in the public bucket job-photos */
+  after_photos: string[]
 }
 
 export interface TicketDetails {
@@ -193,6 +237,10 @@ export interface Service {
   price_min: number | null; price_max: number | null; price_from: boolean; extra_note: I18nText
   market_price: string | null; source: string | null; recommendation: string | null; owner_price: string | null
   confirmed: boolean; keywords: string; sort: number; is_active: boolean; is_test: boolean; updated_at: string
+  /** minutes of work covered by the price */
+  included_min: number
+  /** each next hour (zł) */
+  hourly_rate: number
 }
 
 export interface Application {
@@ -213,7 +261,13 @@ export interface Settings {
   office_hours: Record<DayKey, [string, string] | null>
   callback_minutes: number
   default_commission_pct: number
+  /** maximum dojazd the master may charge */
   travel_fee: number
+  materials_trip_fee: number
+  materials_trip_min: number
+  overtime_step_min: 15 | 30 | 60
+  default_included_min: number
+  default_hourly_rate: number
   estimate_spread_pct: number
   ai_enabled: boolean
   ai_daily_limit: number

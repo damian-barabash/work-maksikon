@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, FileUp, Mail, Plus, RefreshCw, Send, Trash2, UserPlus } from 'lucide-react'
+import { Download, FileUp, Mail, Plus, RefreshCw, Send, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '../lib/auth'
@@ -12,11 +12,13 @@ import { signedUrl, useGeo, useOutbox, usePeople, useSettings } from '../lib/que
 import { isPdf, safeName } from '../lib/image'
 import { useIsMobile } from '../lib/hooks'
 import { Button } from '../ui/Button'
-import { Input, Select, TagInput } from '../ui/Field'
+import { Field, Input, Select, TagInput } from '../ui/Field'
+import { PriceTerms } from '../ui/PriceBox'
 import { Avatar, Empty, ErrorBox, PillTabs, SkRows, PageLoader, Switch } from '../ui/misc'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { UserCreateSheet } from './UserCreate'
+import { deleteUser } from '../lib/users'
 import { setActive } from './MasterDetail'
 import { DAY_KEYS, type City, type DayKey, type Role, type Settings as S } from '../lib/types'
 
@@ -146,23 +148,55 @@ function HoursTab({ s }: { s: S }) {
 function PricingTab({ s }: { s: S }) {
   const { t } = useT()
   const { save, busy } = useSaveSettings()
-  const [f, setF] = useState({ pct: String(s.default_commission_pct), travel: String(s.travel_fee), spread: String(s.estimate_spread_pct), ai: s.ai_enabled, daily: String(s.ai_daily_limit), ip: String(s.ai_ip_hourly_limit) })
-  const n = (v: string) => Number(v.replace(',', '.'))
-  const valid = [f.pct, f.travel, f.spread, f.daily, f.ip].every((v) => v !== '' && Number.isFinite(n(v)) && n(v) >= 0) && n(f.pct) <= 100
+  const str = (v: number) => String(v).replace('.', ',')
+  const [f, setF] = useState({
+    pct: str(s.default_commission_pct), travel: str(s.travel_fee), tripFee: str(s.materials_trip_fee), tripMin: String(s.materials_trip_min),
+    step: s.overtime_step_min, inc: String(s.default_included_min), rate: str(s.default_hourly_rate),
+    ai: s.ai_enabled, daily: String(s.ai_daily_limit), ip: String(s.ai_ip_hourly_limit),
+  })
+  const n = (v: string) => Number(v.replace(/\s/g, '').replace(',', '.'))
+  const okNum = (v: string) => v !== '' && Number.isFinite(n(v)) && n(v) >= 0
+  const valid = [f.pct, f.travel, f.tripFee, f.tripMin, f.inc, f.rate, f.daily, f.ip].every(okNum) && n(f.pct) <= 100
+    && n(f.tripMin) <= 600 && n(f.inc) >= 15 && n(f.inc) <= 1440
+  const submit = () => save({
+    default_commission_pct: n(f.pct), travel_fee: n(f.travel), materials_trip_fee: n(f.tripFee), materials_trip_min: Math.round(n(f.tripMin)),
+    overtime_step_min: f.step, default_included_min: Math.round(n(f.inc)), default_hourly_rate: n(f.rate),
+    ai_enabled: f.ai, ai_daily_limit: Math.round(n(f.daily)), ai_ip_hourly_limit: Math.round(n(f.ip)),
+  })
+  const money = (k: 'travel' | 'tripFee' | 'rate' | 'pct') => ({ inputMode: 'decimal' as const, value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value }) })
+  const int = (k: 'tripMin' | 'inc' | 'daily' | 'ip') => ({ inputMode: 'numeric' as const, value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '') }) })
+  const saveBtn = <Button variant="primary" loading={busy} disabled={!valid} onClick={submit}>{t('common.save')}</Button>
   return (
     <div className="two-col">
-      <Panel title={t('st.tab.pricing')}>
-        <Input label={t('st.commission')} inputMode="decimal" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} />
-        <Input label={t('st.travelFee')} inputMode="decimal" value={f.travel} onChange={(e) => setF({ ...f, travel: e.target.value })} />
-        <Input label={t('st.spread')} hint={t('st.spreadHint')} inputMode="decimal" value={f.spread} onChange={(e) => setF({ ...f, spread: e.target.value })} />
-      </Panel>
-      <Panel title="AI" footer={<Button variant="primary" loading={busy} disabled={!valid} onClick={() => save({ default_commission_pct: n(f.pct), travel_fee: n(f.travel), estimate_spread_pct: n(f.spread), ai_enabled: f.ai, ai_daily_limit: Math.round(n(f.daily)), ai_ip_hourly_limit: Math.round(n(f.ip)) })}>{t('common.save')}</Button>}>
-        <Switch checked={f.ai} onChange={(v) => setF({ ...f, ai: v })} label={t('st.aiEnabled')} hint={t('st.aiEnabledHint')} />
+      <Panel title={t('st.jobTerms')} hint={<PriceTerms included={n(f.inc) || 0} rate={n(f.rate) || 0} travel={n(f.travel) || 0} trip={n(f.tripFee) || 0} />} footer={saveBtn}>
+        <Input label={t('st.travelMax')} hint={t('st.travelMaxHint')} {...money('travel')} />
         <div className="grid-2">
-          <Input label={t('st.aiDaily')} inputMode="numeric" value={f.daily} onChange={(e) => setF({ ...f, daily: e.target.value.replace(/\D/g, '') })} />
-          <Input label={t('st.aiIp')} inputMode="numeric" value={f.ip} onChange={(e) => setF({ ...f, ip: e.target.value.replace(/\D/g, '') })} />
+          <Input label={t('st.tripFee')} {...money('tripFee')} />
+          <Input label={t('st.tripMin')} {...int('tripMin')} />
         </div>
+        <p className="xs muted" style={{ marginTop: -8 }}>{t('st.tripHint')}</p>
+        <Field label={t('st.step')}>
+          <PillTabs size="sm" sunk value={String(f.step)} onChange={(v) => setF({ ...f, step: Number(v) as S['overtime_step_min'] })}
+            items={[15, 30, 60].map((m) => ({ id: String(m), label: t('st.stepN', { n: m }) }))} />
+        </Field>
+        <div className="grid-2">
+          <Input label={t('st.defIncluded')} {...int('inc')} />
+          <Input label={t('st.defRate')} {...money('rate')} />
+        </div>
+        <p className="xs muted" style={{ marginTop: -8 }}>{t('st.defHint')}</p>
       </Panel>
+      <div className="col gap-16">
+        <Panel title={t('st.tab.pricing')}>
+          <Input label={t('st.commission')} {...money('pct')} />
+        </Panel>
+        <Panel title="AI" footer={saveBtn}>
+          <Switch checked={f.ai} onChange={(v) => setF({ ...f, ai: v })} label={t('st.aiEnabled')} hint={t('st.aiEnabledHint')} />
+          <div className="grid-2">
+            <Input label={t('st.aiDaily')} {...int('daily')} />
+            <Input label={t('st.aiIp')} {...int('ip')} />
+          </div>
+        </Panel>
+      </div>
     </div>
   )
 }
@@ -301,7 +335,7 @@ function ContractTab({ s }: { s: S }) {
 
 function UsersTab() {
   const { t } = useT()
-  const { profile: me } = useAuth()
+  const { profile: me, isOwner } = useAuth()
   const people = usePeople()
   const qc = useQueryClient()
   const toast = useToast()
@@ -310,6 +344,7 @@ function UsersTab() {
   const [busy, setBusy] = useState<string | null>(null)
   const [filter, setFilter] = useState<'staff' | 'all'>('staff')
   const list = (people.data?.profiles ?? []).filter((p) => filter === 'all' || p.role !== 'master')
+    .sort((a, b) => Number(b.is_owner) - Number(a.is_owner))
   const role = async (id: string, r: Role) => {
     setBusy(id)
     try { await callFn('users', { action: 'update', id, role: r }); qc.invalidateQueries({ queryKey: ['people'] }); toast.ok(t('st.roleChanged')) }
@@ -325,35 +360,50 @@ function UsersTab() {
     setBusy(id)
     try { await callFn('users', { action: 'invite', id }); toast.ok(t('ms.inviteSent')) } catch (e) { toast.err(t(errKey(e))) } finally { setBusy(null) }
   }
+  const del = async (id: string, name: string) => {
+    if (!(await deleteUser(id, name, { confirm, t, setBusy, toastErr: (m) => toast.err(m) }))) return
+    qc.invalidateQueries({ queryKey: ['people'] })
+    toast.ok(t('st.userDeleted'))
+  }
   return (
     <section className="card">
       <div className="spread" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
         <PillTabs size="sm" sunk value={filter} onChange={setFilter} items={[{ id: 'staff', label: t('st.users') }, { id: 'all', label: t('common.all') }]} />
         <Button variant="dark" icon={<UserPlus />} onClick={() => setCreate(true)}>{t('st.addUser')}</Button>
       </div>
+      {!isOwner && <p className="xs muted" style={{ marginBottom: 8 }}>{t('st.adminOwnerOnly')}</p>}
       {people.isLoading ? <SkRows n={4} /> : list.length === 0 ? <Empty title={t('common.noData')} /> : (
         <div className="list">
-          {list.map((p) => (
-            <div key={p.id} className={`list-row${p.is_active ? '' : ' dim'}`} style={{ flexWrap: 'wrap' }}>
-              <Avatar name={p.full_name} url={p.avatar_url} />
-              <div className="grow" style={{ minWidth: 160 }}>
-                <div className="strong">{p.full_name || '—'} {p.id === me?.id && <span className="tag xs">{t('st.you')}</span>} {!p.is_active && <span className="tag danger xs">{t('common.inactive')}</span>}</div>
-                <div className="xs muted ellipsis">{p.email}</div>
-              </div>
-              <Select value={p.role} disabled={p.id === me?.id || busy === p.id} onChange={(e) => role(p.id, e.target.value as Role)} aria-label={t('st.changeRole')} wrapClass="w-160">
-                {(['admin', 'manager', 'master'] as Role[]).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-              </Select>
-              {p.id !== me?.id && (
-                <div className="row gap-6">
-                  <button className="icon-btn plain sm" title={t('ms.resendInvite')} aria-label={t('ms.resendInvite')} onClick={() => invite(p.id)} disabled={busy === p.id}><Mail size={16} /></button>
-                  <Switch checked={p.is_active} disabled={busy === p.id} onChange={(v) => toggle(p.id, p.full_name, v)} label={<span className="sr-only">{t('common.active')}</span>} />
+          {list.map((p) => {
+            // owner is untouchable; other admins can be changed only by the owner
+            const locked = p.is_owner || p.id === me?.id || (p.role === 'admin' && !isOwner)
+            return (
+              <div key={p.id} className={`list-row${p.is_active ? '' : ' dim'}`} style={{ flexWrap: 'wrap' }}>
+                <Avatar name={p.full_name} url={p.avatar_url} />
+                <div className="grow" style={{ minWidth: 160 }}>
+                  <div className="strong">{p.full_name || '—'} {p.id === me?.id && <span className="tag xs">{t('st.you')}</span>} {!p.is_active && <span className="tag danger xs">{t('common.inactive')}</span>}</div>
+                  <div className="xs muted ellipsis">{p.email}</div>
                 </div>
-              )}
-            </div>
-          ))}
+                {p.is_owner ? (
+                  <span className="tag kobalt owner-badge" title={t('st.ownerHint')}><ShieldCheck size={14} />{t('st.owner')}</span>
+                ) : (
+                  <Select value={p.role} disabled={locked || busy === p.id} onChange={(e) => role(p.id, e.target.value as Role)} aria-label={t('st.changeRole')} wrapClass="w-160">
+                    {(['admin', 'manager', 'master'] as Role[]).filter((r) => r !== 'admin' || isOwner || p.role === 'admin').map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+                  </Select>
+                )}
+                {!locked && (
+                  <div className="row gap-6">
+                    <button className="icon-btn plain sm" title={t('ms.resendInvite')} aria-label={t('ms.resendInvite')} onClick={() => invite(p.id)} disabled={busy === p.id}><Mail size={16} /></button>
+                    <Switch checked={p.is_active} disabled={busy === p.id} onChange={(v) => toggle(p.id, p.full_name, v)} label={<span className="sr-only">{t('common.active')}</span>} />
+                    <button className="icon-btn plain sm danger-icon" title={t('st.deleteUser')} aria-label={`${t('st.deleteUser')}: ${p.full_name}`} onClick={() => del(p.id, p.full_name)} disabled={busy === p.id}><Trash2 size={16} /></button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
-      <UserCreateSheet open={create} onClose={() => setCreate(false)} roles={['manager', 'admin', 'master']} />
+      <UserCreateSheet open={create} onClose={() => setCreate(false)} roles={isOwner ? ['manager', 'admin', 'master'] : ['manager', 'master']} />
     </section>
   )
 }

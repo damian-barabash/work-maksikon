@@ -1,15 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  Ban, CalendarClock, Check, Flame, Image as ImageIcon, Mail, MessageSquare, Navigation, Phone, RotateCcw, Sparkles, UserCheck, Wand2,
+  Ban, CalendarClock, Check, Flame, Mail, PackageSearch, Play, Square, Trash2, MessageSquare, Navigation, Phone, RotateCcw, Sparkles, UserCheck, Wand2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { pickL, statusKey, useT } from '../lib/i18n'
 import { fmtDateTime, fmtDay, fmtMoney, mapsHref, parseAmount, relTime, smsHref, telHref } from '../lib/format'
-import { supabase } from '../lib/supabase'
+import { callFn, supabase } from '../lib/supabase'
 import { errKey } from '../lib/errors'
-import { useCatalog, useGeo, usePeople, useReport, useSettings, useSignedUrls, useTicket, useTicketEvents } from '../lib/queries'
+import { jobPhotoUrl, livePrice, useCatalog, useGeo, usePeople, usePricePreview, useReport, useSettings, useSignedUrls, useTicket, useTicketEvents } from '../lib/queries'
 import { fullAddress, ticketTrade } from '../lib/ticket'
 import { addDays, todayW, warsawToIso, wDate, wTime } from '../lib/time'
 import { isClientTyping } from '../lib/presence'
@@ -22,6 +22,8 @@ import { Sheet } from '../ui/Sheet'
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { ReceiptThumb, ReportForm } from '../master/ReportForm'
+import { PhotoGrid } from '../ui/Photos'
+import { PriceRows, PriceTerms } from '../ui/PriceBox'
 import { MasterPicker } from './MasterPicker'
 import type { DictKey } from '../lib/dict'
 import type { Ticket, TicketEvent, TicketStatus } from '../lib/types'
@@ -64,7 +66,7 @@ export function TicketDrawer({ id, onClose }: { id: string | undefined; onClose:
 
 function TicketBody({ x, onClose }: { x: Ticket; onClose: () => void }) {
   const { t, lang } = useT()
-  const { isAdmin } = useAuth()
+  const { isAdmin, isOwner } = useAuth()
   const qc = useQueryClient()
   const toast = useToast()
   const confirm = useConfirm()
@@ -185,6 +187,7 @@ function TicketBody({ x, onClose }: { x: Ticket; onClose: () => void }) {
 
   const fl = (k: keyof Draft) => (flash.has(k) ? 'live-flash' : '')
   const est = x.ai_estimate
+  const estPrice = est?.price ?? est?.low ?? null
   const items = est?.items ?? []
   const serviceName = (code?: number) => {
     const s = catalog.data?.services.find((v) => v.code === code)
@@ -254,25 +257,24 @@ function TicketBody({ x, onClose }: { x: Ticket; onClose: () => void }) {
             <motion.p className="td-desc" key={x.description} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }}>{x.description}</motion.p>
             {x.preferred_time && <p className="small mt-8"><span className="muted">{t('td.preferred')}:</span> {x.preferred_time}</p>}
             {x.photos.length > 0 && (
-              <div className="thumbs mt-12">
-                {photos.isLoading ? x.photos.map((p) => <span key={p} className="thumb sk" />) : photos.data?.map((p) => p.url
-                  ? <a key={p.path} className="thumb" href={p.url} target="_blank" rel="noreferrer" aria-label={t('td.photoOpen')}><img src={p.url} alt="" /></a>
-                  : <span key={p.path} className="thumb" style={{ display: 'grid', placeItems: 'center' }}><ImageIcon size={18} className="faint" /></span>)}
+              <div className="mt-12">
+                <div className="xs muted mb-6">{t('rz.clientPhotos')}</div>
+                <PhotoGrid loading={photos.isLoading} photos={x.photos.map((p) => ({ key: p, url: photos.data?.find((d) => d.path === p)?.url ?? null }))} />
               </div>
             )}
             <div className="panel mt-16">
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <span className="row gap-6 strong"><Sparkles size={16} style={{ color: 'var(--kobalt)' }} />{t('tk.estimate')}</span>
-                {est?.low != null && est?.high != null && <span className="display" style={{ fontSize: 22, fontWeight: 600 }}>{fmtMoney(est.low, { decimals: 0 })} – {fmtMoney(est.high, { decimals: 0 })}</span>}
+                <span className="row gap-6 strong"><Sparkles size={16} style={{ color: 'var(--kobalt)' }} />{t('td.estimateExact')}</span>
+                {estPrice != null && <span className="display" style={{ fontSize: 22, fontWeight: 600 }}>{fmtMoney(estPrice)}</span>}
               </div>
-              {!est || est.low == null ? <p className="muted small mt-8">{t('td.noEstimate')}</p> : (
+              {estPrice == null ? <p className="muted small mt-8">{t('td.noEstimate')}</p> : (
                 <>
-                  {est.summary && <p className="small mt-8">{est.summary}</p>}
+                  {est?.summary && <p className="small mt-8">{est.summary}</p>}
                   {items.length > 0 && (
                     <ul className="est-items">
                       {items.map((it, i) => (
                         <li key={i}><span className="grow">{it.name ?? serviceName(it.code) ?? `#${it.code}`}</span>
-                          <span className="muted nowrap">{it.qty ?? 1} × {it.unit_min != null ? fmtMoney(it.unit_min, { decimals: 0 }) : '—'}{it.unit_max != null && it.unit_max !== it.unit_min ? `–${fmtMoney(it.unit_max, { decimals: 0 })}` : ''}</span></li>
+                          <span className="muted nowrap">{it.qty ?? 1} × {fmtMoney(it.unit_price ?? it.unit_min ?? null)}</span></li>
                       ))}
                     </ul>
                   )}
@@ -299,12 +301,17 @@ function TicketBody({ x, onClose }: { x: Ticket; onClose: () => void }) {
           <section className="card">
             <h3 className="section-title">{t('td.price')}</h3>
             <div className="grid-2">
-              <Field label={t('tk.agreed')} error={errors.agreed_price} id="agreed">
-                <div className="input-group"><input id="agreed" className="input" inputMode="decimal" value={draft.agreed_price} onChange={(e) => set('agreed_price', e.target.value)} placeholder={est?.low != null ? `${est.low}–${est.high}` : ''} /><span className="suffix">zł</span></div>
+              <Field label={t('td.servicePrice')} error={errors.agreed_price} id="agreed" hint={estPrice != null ? t('td.servicePriceHint', { price: fmtMoney(estPrice) }) : undefined}>
+                <div className="input-group"><input id="agreed" className="input" inputMode="decimal" value={draft.agreed_price} onChange={(e) => set('agreed_price', e.target.value)} placeholder={estPrice != null ? String(estPrice).replace('.', ',') : ''} disabled={x.status === 'done'} /><span className="suffix">zł</span></div>
               </Field>
               <Input label={t('td.priceNote')} placeholder={t('td.priceNotePh')} value={draft.price_note} onChange={(e) => set('price_note', e.target.value)} />
             </div>
+            {settings.data && (
+              <PriceTerms included={est?.included_min ?? settings.data.default_included_min} rate={est?.hourly_rate ?? settings.data.default_hourly_rate} travel={settings.data.travel_fee} trip={settings.data.materials_trip_fee} />
+            )}
           </section>
+
+          <Execution x={x} />
         </div>
 
         <div className="col gap-16">
@@ -398,6 +405,8 @@ function TicketBody({ x, onClose }: { x: Ticket; onClose: () => void }) {
             <h3 className="section-title">{t('td.history')}</h3>
             {events.isLoading ? <Sk h={80} r={16} /> : <Timeline events={events.data ?? []} masterName={masterName} actorName={(id) => (id ? people.data?.byId.get(id)?.full_name : undefined)} />}
           </section>
+
+          {isOwner && <DeleteForever x={x} onDeleted={onClose} />}
         </div>
       </div>
 
@@ -445,6 +454,7 @@ function Timeline({ events, masterName, actorName }: { events: TicketEvent[]; ma
             case 'assigned': text = d.master_id ? t('td.ev.assigned', { master: masterName(d.master_id as string), when: d.scheduled_at ? fmtDateTime(d.scheduled_at as string, lang) : '—' }) : t('td.ev.unassigned'); break
             case 'price': text = t('td.ev.price', { from: d.from == null ? '—' : fmtMoney(d.from as number), to: d.to == null ? '—' : fmtMoney(d.to as number) }); break
             case 'report': text = d.corrected ? t('td.ev.reportCorrected') : t('td.ev.report'); icon = <span className="tl-dot" style={{ background: 'var(--ok)' }} />; break
+            case 'materials_trip': text = d.on ? t('fx.tripOn') : t('fx.tripOff'); break
             case 'client_form': text = t('live.completed') + (d.requested_at ? ` · ${fmtDateTime(d.requested_at as string, lang)}` : ''); break
             default: text = e.kind
           }
@@ -464,3 +474,86 @@ function Timeline({ events, masterName, actorName }: { events: TicketEvent[]; ma
   )
 }
 
+
+/** "Realizacja": work timer, materials trip, live / final price and photos */
+function Execution({ x }: { x: Ticket }) {
+  const { t, lang } = useT()
+  const now = useNow(x.status === 'in_progress' && !x.work_finished_at ? 15_000 : 600_000)
+  const active = x.status === 'in_progress' || x.status === 'en_route'
+  const pv = usePricePreview(x.id, { enabled: active && !!x.work_started_at, dep: `${x.materials_trip}-${x.status}-${x.work_finished_at}` })
+  const final = x.price_breakdown
+  const live = pv.data && x.status === 'in_progress' ? livePrice(pv.data, x, now) : null
+  const b = x.status === 'done' && final ? final : live
+  const started = !!x.work_started_at
+  return (
+    <section className="card">
+      <h3 className="section-title">{t('rz.title')}</h3>
+      {!started && x.status !== 'done' ? <p className="muted small">{t('rz.notStarted')}</p> : (
+        <dl className="kv">
+          {x.work_started_at && <><dt><Play size={13} style={{ display: 'inline', verticalAlign: -1 }} /> {t('rz.started')}</dt><dd>{fmtDateTime(x.work_started_at, lang)}</dd></>}
+          {x.work_finished_at
+            ? <><dt><Square size={12} style={{ display: 'inline', verticalAlign: -1 }} /> {t('rz.finished')}</dt><dd>{fmtDateTime(x.work_finished_at, lang)}{x.status === 'in_progress' ? <span className="tag kobalt" style={{ marginLeft: 8 }}>{t('rz.closing')}</span> : null}</dd></>
+            : x.status === 'in_progress' && live ? <><dt>{t('pc.time')}</dt><dd><span className="tag ok">{t('rz.working', { min: live.worked_min })}</span></dd></> : null}
+          <dt><PackageSearch size={13} style={{ display: 'inline', verticalAlign: -1 }} /> {t('rz.trip')}</dt>
+          <dd>{x.materials_trip ? `${t('common.yes')}${x.materials_trip_at ? ' · ' + fmtDateTime(x.materials_trip_at, lang) : ''}` : t('common.no')}</dd>
+          {final?.method && <><dt>{t('rz.method')}</dt><dd>{final.method === 'card' ? t('rp.card') : t('rp.cash')}</dd></>}
+        </dl>
+      )}
+      {b && <div className="mt-12"><PriceRows b={b} title={x.status === 'done' ? t('pc.final') : t('pc.live')} /></div>}
+      {x.status === 'done' && !final && x.final_price != null && <p className="small mt-8">{t('pc.final')}: <span className="strong">{fmtMoney(x.final_price)}</span></p>}
+      {x.after_photos.length > 0 && (
+        <div className="mt-12">
+          <div className="xs muted mb-6">{t('rz.afterPhotos')}</div>
+          <PhotoGrid photos={x.after_photos.map((p) => ({ key: p, url: jobPhotoUrl(p) }))} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** owner only: delete the ticket with everything attached (type the number to confirm) */
+function DeleteForever({ x, onDeleted }: { x: Ticket; onDeleted: () => void }) {
+  const { t } = useT()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [val, setVal] = useState('')
+  const [busy, setBusy] = useState(false)
+  const ok = val.trim().toUpperCase() === x.number
+  const run = async () => {
+    if (!ok) return
+    setBusy(true)
+    try {
+      await callFn('users', { action: 'delete_ticket', id: x.id })
+      for (const key of [['tickets'], ['myTickets'], ['scheduled']] as const)
+        qc.setQueriesData<Ticket[]>({ queryKey: key }, (l) => l?.filter((y) => y.id !== x.id))
+      setOpen(false)
+      onDeleted()
+      qc.removeQueries({ queryKey: ['ticket', x.id] })
+      qc.removeQueries({ queryKey: ['events', x.id] })
+      qc.removeQueries({ queryKey: ['report', x.id] })
+      qc.invalidateQueries({ queryKey: ['reports'] })
+      qc.invalidateQueries({ queryKey: ['balances'] })
+      toast.ok(t('td.deletedForever', { number: x.number }))
+    } catch (e) { toast.err(t(errKey(e))) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card danger-zone">
+      <h3 className="section-title">{t('td.dangerZone')}</h3>
+      <p className="small muted">{t('td.deleteForeverHint')}</p>
+      <div className="mt-12"><Button variant="danger" icon={<Trash2 />} onClick={() => { setVal(''); setOpen(true) }}>{t('td.deleteForever')}</Button></div>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('td.deleteForever')}
+        footer={<>
+          <Button variant="soft" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+          <Button variant="danger" icon={<Trash2 />} disabled={!ok} loading={busy} onClick={run}>{t('td.deleteForever')}</Button>
+        </>}>
+        <p className="muted" style={{ fontSize: 15 }}>{t('td.deleteForeverHint')}</p>
+        <div className="field mt-16">
+          <label htmlFor="del-num">{t('td.deleteTypeNumber', { number: x.number })}</label>
+          <input id="del-num" data-autofocus className="input" autoComplete="off" value={val} placeholder={x.number} onChange={(e) => setVal(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') run() }} />
+        </div>
+      </Sheet>
+    </section>
+  )
+}

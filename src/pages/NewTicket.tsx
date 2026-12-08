@@ -26,7 +26,7 @@ export function NewTicketSheet({ open, onClose }: { open: boolean; onClose: () =
   const [f, setF] = useState(empty)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<{ id: string; number: string; pin: string; email: string } | null>(null)
+  const [done, setDone] = useState<{ id: string; number: string; email: string } | null>(null)
   useEffect(() => { if (open) { setDone(null); setErrors({}) } }, [open])
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF((s) => ({ ...s, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })) }
   const city = geo.data?.cities.find((c) => c.slug === f.city)
@@ -48,9 +48,9 @@ export function NewTicketSheet({ open, onClose }: { open: boolean; onClose: () =
     const { data, error } = await supabase.rpc('staff_create_ticket', { p })
     setBusy(false)
     if (error) { toast.err(t(errKey(error))); return }
-    const r = data as { id: string; number: string; pin: string }
+    const r = data as { id: string; number: string; view_token?: string }
     qc.invalidateQueries({ queryKey: ['tickets'] })
-    setDone({ ...r, email: p.email ?? '' })
+    setDone({ id: r.id, number: r.number, email: p.email ?? '' })
     setF(empty)
   }
 
@@ -73,12 +73,11 @@ export function NewTicketSheet({ open, onClose }: { open: boolean; onClose: () =
         {done ? (
           <motion.div key="done" className="col" style={{ alignItems: 'center', textAlign: 'center', gap: 14, padding: '8px 0' }} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
             <SuccessCheck size={80} />
-            <p className="muted" style={{ maxWidth: 440 }}>{t('nt.readToClient')}</p>
-            <div className="pin-grid">
+            <p className="muted" style={{ maxWidth: 440 }}>{t('nt.readNumber')}</p>
+            <div className="pin-grid" style={{ gridTemplateColumns: '1fr', maxWidth: 320 }}>
               <button className="pin-box" onClick={() => copy(done.number)}><span className="xs muted">{t('tk.number')}</span><span className="pin-v">{done.number}</span><Copy size={14} className="faint" /></button>
-              <button className="pin-box" onClick={() => copy(done.pin)}><span className="xs muted">{t('nt.pin')}</span><span className="pin-v" style={{ letterSpacing: '0.18em' }}>{done.pin}</span><Copy size={14} className="faint" /></button>
             </div>
-            <div className={`alert ${done.email ? 'ok' : 'warn'}`} style={{ textAlign: 'left' }}>{done.email ? t('nt.pinMailed', { email: done.email }) : t('nt.pinNotMailed')}</div>
+            <div className={`alert ${done.email ? 'ok' : 'warn'}`} style={{ textAlign: 'left', maxWidth: 480 }}>{done.email ? t('nt.linkMailed', { email: done.email }) : t('nt.linkNotMailed')}</div>
           </motion.div>
         ) : (
           <motion.div key="form" className="col gap-16" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>

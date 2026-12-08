@@ -6,6 +6,8 @@ const KNOWN = new Set([
   'admin_only_stats', 'staff_only', 'masters_only', 'bad_path', 'past_week', 'ticket_closed', 'status_not_allowed', 'no_master',
   'not_found', 'forbidden', 'fn_unavailable', 'network', 'email_exists', 'rate_limited', 'validation', 'weak_password',
   'same_password', 'conflict', 'in_use', 'self_lockout',
+  'owner_protected', 'owner_only', 'photos_required', 'too_many_photos', 'bad_photo_path', 'travel_too_high', 'bad_travel',
+  'not_in_progress', 'bad_method', 'use_master_complete',
 ])
 
 /** Map any thrown thing (PostgrestError, AuthError, Error(code)) to a dictionary key. */

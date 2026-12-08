@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, ExternalLink, FileSignature, Mail, Phone, RotateCcw, Send, Star, X } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink, FileSignature, Mail, Phone, RotateCcw, Send, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../lib/auth'
@@ -17,6 +17,7 @@ import { ScheduleEditor, emptyWeek, invalidDays, normalizeWeek } from '../ui/Sch
 import { useConfirm } from '../ui/Confirm'
 import { useToast } from '../ui/Toast'
 import { verificationStep } from './Masters'
+import { deleteUser } from '../lib/users'
 import { TRADES, type Lang, type MasterFull, type Trade, type WeekDays } from '../lib/types'
 
 type Tab = 'profile' | 'contract' | 'schedule' | 'stats' | 'account'
@@ -327,6 +328,13 @@ function AccountTab({ m }: { m: MasterFull }) {
       toast.ok(deactivate ? t('ms.deactivated') : t('ms.activated'))
     } catch (e) { toast.err(t(errKey(e))) } finally { setBusy(null) }
   }
+  const nav = useNavigate()
+  const del = async () => {
+    if (!(await deleteUser(m.id, m.profile.full_name, { confirm, t, setBusy, toastErr: (x) => toast.err(x) }))) return
+    qc.invalidateQueries({ queryKey: ['people'] })
+    toast.ok(t('st.userDeleted'))
+    nav('/fachowcy')
+  }
   return (
     <section className="card col gap-16" style={{ maxWidth: 640 }}>
       <dl className="kv">
@@ -337,6 +345,7 @@ function AccountTab({ m }: { m: MasterFull }) {
       <div className="row-wrap">
         <Button variant="soft" icon={<Send />} loading={busy === 'i'} onClick={invite}>{t('ms.resendInvite')}</Button>
         <Button variant={m.profile.is_active ? 'danger' : 'ok'} icon={m.profile.is_active ? <X /> : <RotateCcw />} loading={busy === 'a'} onClick={toggle}>{m.profile.is_active ? t('ms.deactivate') : t('ms.activate')}</Button>
+        {!m.profile.deleted_at && <Button variant="danger" icon={<Trash2 />} loading={busy === m.id} onClick={del}>{t('st.deleteUser')}</Button>}
       </div>
     </section>
   )

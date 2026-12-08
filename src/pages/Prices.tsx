@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Check, CopyCheck, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { pickL, useT } from '../lib/i18n'
 import { fmtMoney, parseAmount } from '../lib/format'
@@ -69,12 +69,34 @@ export default function Prices() {
     })).filter((g) => g.list.length || (!n && !onlyUnc))
   }, [data, search, trade, onlyUnc])
 
-  const money = (s: Service, k: 'price_min' | 'price_max') => async (v: string) => {
+  // exact price: price_max mirrors price_min, never "od"
+  const price = (s: Service) => async (v: string) => {
     const val = v === '' ? null : parseAmount(v)
     if (val !== null && !(val >= 0)) { toast.err(t('err.validation')); return }
-    const other = k === 'price_min' ? s.price_max : s.price_min
-    if (val !== null && other !== null && (k === 'price_min' ? val > other : val < other)) { toast.err(t('pr.minMaxErr')); return }
-    await patch('services', s.id, { [k]: val })
+    await patch('services', s.id, { price_min: val, price_max: val, price_from: false })
+  }
+  const minutes = (s: Service) => async (v: string) => {
+    const n = parseInt(v, 10)
+    if (!(n >= 15 && n <= 1440)) { toast.err(t('pr.minErr')); return }
+    await patch('services', s.id, { included_min: n })
+  }
+  const rate = (s: Service) => async (v: string) => {
+    const n = parseAmount(v)
+    if (!(n >= 0)) { toast.err(t('err.validation')); return }
+    await patch('services', s.id, { hourly_rate: n })
+  }
+  const confirm = useConfirm()
+  const setAll = async (k: 'included_min' | 'hourly_rate') => {
+    const label = k === 'included_min' ? t('pr.includedMin') : t('pr.hourlyRate')
+    const n = data?.services.length ?? 0
+    const v = await confirm({ title: t('pr.setAllTitle', { what: label }), text: t('pr.setAllText', { n }), confirm: t('pr.setAll'), input: { label, required: true, placeholder: k === 'included_min' ? '90' : '100' } })
+    if (!v) return
+    const num = k === 'included_min' ? parseInt(v, 10) : parseAmount(v)
+    if (k === 'included_min' ? !(num >= 15 && num <= 1440) : !(num >= 0)) { toast.err(k === 'included_min' ? t('pr.minErr') : t('err.validation')); return }
+    const { error, count } = await supabase.from('services').update({ [k]: num, updated_at: new Date().toISOString() }, { count: 'exact' }).not('id', 'is', null)
+    if (error) { toast.err(t(errKey(error))); return }
+    qc.invalidateQueries({ queryKey: ['catalog'] })
+    toast.ok(t('pr.setAllDone', { n: count ?? n }))
   }
   const nameL = (s: Service, l: Lang = 'pl') => s.name[l] ?? ''
 
@@ -86,6 +108,7 @@ export default function Prices() {
           <div className="actions"><Button variant="white" icon={<Plus />} onClick={() => setEditCat('new')}>{t('pr.addCategory')}</Button></div>
         </div>
       )}
+      <p className="small muted" style={{ maxWidth: 820 }}>{t('pr.termsHint')}</p>
       <div className="filter-row">
         <label className="input-group" style={{ flex: '1 1 220px', maxWidth: 340 }}>
           <Search /><input className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('pr.searchPh')} aria-label={t('common.search')} />
@@ -129,7 +152,9 @@ export default function Prices() {
               <table className="tbl pr-tbl">
                 <thead><tr>
                   <th style={{ width: 64 }}>{t('pr.code')}</th><th>{t('pr.namePl')}</th><th style={{ width: 110 }}>{t('pr.unit')}</th>
-                  <th className="r" style={{ width: 100 }}>{t('pr.min')}</th><th className="r" style={{ width: 100 }}>{t('pr.max')}</th><th style={{ width: 54 }}>{t('pr.from')}</th>
+                  <th className="r" style={{ width: 96 }}>{t('pr.price')}</th>
+                  <th className="r" style={{ width: 128 }}><span className="th-act">{t('pr.includedMin')}<button className="icon-btn plain sm" title={t('pr.setAll')} aria-label={`${t('pr.setAll')}: ${t('pr.includedMin')}`} onClick={() => setAll('included_min')}><CopyCheck size={14} /></button></span></th>
+                  <th className="r" style={{ width: 150 }}><span className="th-act">{t('pr.hourlyRate')}<button className="icon-btn plain sm" title={t('pr.setAll')} aria-label={`${t('pr.setAll')}: ${t('pr.hourlyRate')}`} onClick={() => setAll('hourly_rate')}><CopyCheck size={14} /></button></span></th>
                   {showRef && <><th>{t('pr.market')}</th><th>{t('pr.owner')}</th><th>{t('pr.recommendation')}</th></>}
                   <th style={{ width: 54 }} title={t('pr.confirmed')}><Check size={15} /></th><th style={{ width: 54 }}>{t('pr.active')}</th><th style={{ width: 48 }} />
                 </tr></thead>
@@ -143,9 +168,9 @@ export default function Prices() {
                           {UNITS.map((u) => <option key={u} value={u}>{t(`pr.unit.${u}`)}</option>)}
                         </select>
                       </td>
-                      <td className="r"><Cell label={t('pr.min')} kind="money" className="r" value={s.price_min?.toString().replace('.', ',') ?? ''} placeholder="—" onCommit={money(s, 'price_min')} /></td>
-                      <td className="r"><Cell label={t('pr.max')} kind="money" className="r" value={s.price_max?.toString().replace('.', ',') ?? ''} placeholder="—" onCommit={money(s, 'price_max')} /></td>
-                      <td><input type="checkbox" className="cbx" checked={s.price_from} aria-label={t('pr.from')} onChange={(e) => patch('services', s.id, { price_from: e.target.checked })} /></td>
+                      <td className="r"><Cell label={t('pr.price')} kind="money" className="r" value={s.price_min?.toString().replace('.', ',') ?? ''} placeholder="—" onCommit={price(s)} /></td>
+                      <td className="r"><Cell label={t('pr.includedMin')} kind="int" className="r" value={String(s.included_min)} onCommit={minutes(s)} /></td>
+                      <td className="r"><Cell label={t('pr.hourlyRate')} kind="money" className="r" value={String(s.hourly_rate).replace('.', ',')} onCommit={rate(s)} /></td>
                       {showRef && <>
                         <td className="ref"><Cell label={t('pr.market')} value={s.market_price ?? ''} onCommit={(v) => patch('services', s.id, { market_price: v || null })} /></td>
                         <td className="ref"><Cell label={t('pr.owner')} value={s.owner_price ?? ''} onCommit={(v) => patch('services', s.id, { owner_price: v || null })} /></td>
@@ -172,8 +197,7 @@ export default function Prices() {
 
 function priceLabel(s: Service, t: ReturnType<typeof useT>['t']) {
   if (s.price_min == null || s.unit === 'wycena') return t('pr.priceIndividual')
-  if (s.price_max != null && s.price_max !== s.price_min) return `${fmtMoney(s.price_min, { decimals: 0 })} – ${fmtMoney(s.price_max, { decimals: 0 })}`
-  return `${s.price_from ? t('pr.from').toLowerCase() + ' ' : ''}${fmtMoney(s.price_min, { decimals: 0 })}`
+  return `${fmtMoney(s.price_min)} · ${t('fx.min', { n: s.included_min })} · +${fmtMoney(s.hourly_rate)}/h`
 }
 
 function ServiceSheet({ svc, categoryId, categories, onClose, onSaved }: { svc: Service | 'new' | null; categoryId: string; categories: Category[]; onClose: () => void; onSaved: () => void }) {
@@ -181,24 +205,27 @@ function ServiceSheet({ svc, categoryId, categories, onClose, onSaved }: { svc: 
   const toast = useToast()
   const confirm = useConfirm()
   const isNew = svc === 'new'
-  const blank = { code: '', category_id: categoryId, pl: '', en: '', ru: '', unit: 'usluga' as Service['unit'], min: '', max: '', from: true, extra: '', keywords: '', market: '', source: '', rec: '', owner: '', confirmed: false, active: true, test: false }
+  const blank = { code: '', category_id: categoryId, pl: '', en: '', ru: '', unit: 'usluga' as Service['unit'], min: '', inc: '90', rate: '100', extra: '', keywords: '', market: '', source: '', rec: '', owner: '', confirmed: false, active: true, test: false }
   const [f, setF] = useState(blank)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!svc) return
     if (svc === 'new') { setF({ ...blank, category_id: categoryId }); return }
     setF({ code: svc.code?.toString() ?? '', category_id: svc.category_id, pl: svc.name.pl ?? '', en: svc.name.en ?? '', ru: svc.name.ru ?? '', unit: svc.unit,
-      min: svc.price_min?.toString().replace('.', ',') ?? '', max: svc.price_max?.toString().replace('.', ',') ?? '', from: svc.price_from, extra: svc.extra_note.pl ?? '',
+      min: svc.price_min?.toString().replace('.', ',') ?? '', inc: String(svc.included_min), rate: String(svc.hourly_rate).replace('.', ','), extra: svc.extra_note.pl ?? '',
       keywords: svc.keywords, market: svc.market_price ?? '', source: svc.source ?? '', rec: svc.recommendation ?? '', owner: svc.owner_price ?? '', confirmed: svc.confirmed, active: svc.is_active, test: svc.is_test })
   }, [svc, categoryId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     if (!f.pl.trim()) { toast.err(t('common.required') + ': ' + t('pr.namePl')); return }
-    const min = f.min.trim() ? parseAmount(f.min) : null, max = f.max.trim() ? parseAmount(f.max) : null
-    if (min !== null && max !== null && max < min) { toast.err(t('pr.minMaxErr')); return }
+    const min = f.min.trim() ? parseAmount(f.min) : null
+    const inc = parseInt(f.inc, 10), rate = parseAmount(f.rate)
+    if (min !== null && !(min >= 0)) { toast.err(t('err.validation')); return }
+    if (!(inc >= 15 && inc <= 1440)) { toast.err(t('pr.minErr')); return }
+    if (!(rate >= 0)) { toast.err(t('err.validation')); return }
     const row = {
       code: f.code ? parseInt(f.code, 10) || null : null, category_id: f.category_id, name: { pl: f.pl.trim(), en: f.en.trim() || undefined, ru: f.ru.trim() || undefined },
-      unit: f.unit, price_min: min, price_max: max, price_from: f.from, extra_note: f.extra.trim() ? { ...(isNew ? {} : (svc as Service).extra_note), pl: f.extra.trim() } : {},
+      unit: f.unit, price_min: min, price_max: min, price_from: false, included_min: inc, hourly_rate: rate, extra_note: f.extra.trim() ? { ...(isNew ? {} : (svc as Service).extra_note), pl: f.extra.trim() } : {},
       keywords: f.keywords.trim(), market_price: f.market || null, source: f.source || null, recommendation: f.rec || null, owner_price: f.owner || null,
       confirmed: f.confirmed, is_active: f.active, is_test: f.test, updated_at: new Date().toISOString(),
     }
@@ -230,12 +257,14 @@ function ServiceSheet({ svc, categoryId, categories, onClose, onSaved }: { svc: 
           <Input label={t('pr.nameEn')} value={f.en} onChange={(e) => setF({ ...f, en: e.target.value })} />
           <Input label={t('pr.nameRu')} value={f.ru} onChange={(e) => setF({ ...f, ru: e.target.value })} />
         </div>
-        <div className="grid-3">
+        <div className="grid-2">
           <Select label={t('pr.unit')} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value as Service['unit'] })}>{UNITS.map((u) => <option key={u} value={u}>{t(`pr.unit.${u}`)}</option>)}</Select>
-          <Input label={t('pr.min')} inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} />
-          <Input label={t('pr.max')} inputMode="decimal" value={f.max} onChange={(e) => setF({ ...f, max: e.target.value })} />
+          <Input label={t('pr.price')} inputMode="decimal" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} />
         </div>
-        <Switch checked={f.from} onChange={(v) => setF({ ...f, from: v })} label={t('pr.from')} />
+        <div className="grid-2">
+          <Input label={t('pr.includedMin')} inputMode="numeric" value={f.inc} onChange={(e) => setF({ ...f, inc: e.target.value.replace(/\D/g, '') })} />
+          <Input label={t('pr.hourlyRate')} inputMode="decimal" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} />
+        </div>
         <Input label={t('pr.extra')} value={f.extra} onChange={(e) => setF({ ...f, extra: e.target.value })} placeholder="+ koszt części" />
         <Textarea label={t('pr.keywords')} rows={2} value={f.keywords} onChange={(e) => setF({ ...f, keywords: e.target.value })} />
         <div className="grid-2">

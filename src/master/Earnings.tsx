@@ -31,7 +31,8 @@ export function Earnings() {
       return { key: d, label: String(i + 1), a: v, highlight: d === todayW(), tip: fmtMoney(v) }
     })
   }, [rs, month, end, isCurrent])
-  const num = (id: string) => tickets.data?.find((x) => x.id === id)?.number ?? '—'
+  const tk = (id: string) => tickets.data?.find((x) => x.id === id)
+  const num = (id: string) => tk(id)?.number ?? '—'
   const balance = me?.balance ?? 0
 
   return (
@@ -67,7 +68,7 @@ export function Earnings() {
           <Link key={r.ticket_id} to={`/zlecenia/${r.ticket_id}`} className="job-row">
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="strong">{num(r.ticket_id)}</div>
-              <div className="xs muted">{fmtDateTime(r.created_at, lang)} · {t('ea.gross', { amount: fmtMoney(r.total) })}{r.cash_amount > 0 ? ` · ${t('fn.cash').toLowerCase()} ${fmtMoney(r.cash_amount)}` : ''}</div>
+              <div className="xs muted">{fmtDateTime(r.created_at, lang)} · {t('ea.gross', { amount: fmtMoney(tk(r.ticket_id)?.final_price ?? r.total) })}{r.cash_amount > 0 ? ` · ${t('fn.cash').toLowerCase()} ${fmtMoney(r.cash_amount)}` : ''}</div>
             </div>
             <span className="display strong" style={{ fontSize: 20 }}>{fmtMoney(r.master_share)}</span>
           </Link>

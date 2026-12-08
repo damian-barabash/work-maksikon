@@ -9,6 +9,8 @@ type AuthState = {
   profile: Profile | null
   role: Role | null
   isAdmin: boolean
+  /** "Główny administrator" (profiles.is_owner) */
+  isOwner: boolean
   isStaff: boolean
   isMaster: boolean
   lang: Lang
@@ -102,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const role = profile?.role ?? null
     return {
       ready, session, profile, role,
-      isAdmin: role === 'admin', isStaff: role === 'admin' || role === 'manager', isMaster: role === 'master', lang: profile?.lang ?? guestLang,
+      isAdmin: role === 'admin', isOwner: role === 'admin' && !!profile?.is_owner, isStaff: role === 'admin' || role === 'manager', isMaster: role === 'master', lang: profile?.lang ?? guestLang,
       notice, recovery, refreshProfile, setLangLocal, signOut,
       clearNotice: () => setNotice(null),
       endRecovery: () => setRecovery(false),

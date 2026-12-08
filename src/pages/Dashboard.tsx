@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { fmtDate, fmtDay, fmtMoney, fmtNum } from '../lib/format'
 import { addDays, isoDow, monthStartOf, todayW, wDate, weekStartOf, wTime } from '../lib/time'
-import { OPEN_STATUSES, useApplications, useBalances, usePeople, useReports, useSchedules, useSettings, useTickets } from '../lib/queries'
+import { OPEN_STATUSES, useApplications, useBalances, usePeople, useReports, useSchedules, useSettings, useTickets, listPrice } from '../lib/queries'
 import { useLive } from '../lib/realtime'
 import { useNow } from '../lib/hooks'
 import { Avatar, CountUp, Empty, PillTabs, Sk, StatusBadge } from '../ui/misc'
@@ -267,6 +267,7 @@ export function TicketRowMobile({ x, fresh }: { x: Ticket; fresh?: boolean }) {
             <LiveStatus ticket={x} />
             {x.urgent && <span className="tag urgent">{t('tk.urgentTag')}</span>}
             {x.scheduled_at && <span className="tag">{fmtDateTimeShort(x.scheduled_at, lang)}</span>}
+            {listPrice(x) != null && <span className="tag num">{fmtMoney(listPrice(x))}</span>}
           </div>
         </div>
       </Link>
