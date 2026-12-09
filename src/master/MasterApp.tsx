@@ -78,11 +78,43 @@ function MasterShell({ children, gateLink }: { children: ReactNode; gateLink?: b
   const { profile } = useAuth()
   const loc = useLocation()
   const limited = gateLink && (loc.pathname.startsWith('/dzis') || loc.pathname.startsWith('/zlecenia/'))
+  const first = (profile?.full_name ?? '').split(' ')[0]
   return (
     <div className="m-shell master">
+      {/* desktop: side navigation (hidden < 1024 px, where the header + bottom tab bar take over) */}
+      <aside className="m-side" aria-label={t('nav.menu')}>
+        <Link to="/" className="m-side-logo" aria-label="Maksikon"><img src="/brand/Wordmark-Grafit.svg" alt="Maksikon" /></Link>
+        {limited ? (
+          <div className="m-side-gate">
+            <Link to="/" className="btn btn-primary btn-block">{t('wg.title')}</Link>
+          </div>
+        ) : (
+          <nav className="m-side-nav">
+            {MASTER_NAV.map((i) => {
+              const on = isActive(i.to, loc.pathname)
+              return (
+                <NavLink key={i.to} to={i.to} end={i.to === '/'} className={`m-side-link${on ? ' on' : ''}`}>
+                  {on && <motion.span layoutId="mside-ind" className="m-side-ind" transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} />}
+                  <i.icon />
+                  <span>{t(i.key)}</span>
+                </NavLink>
+              )
+            })}
+          </nav>
+        )}
+        <div className="m-side-spacer" />
+        <ConnPill />
+        <Link to="/profil" className="m-side-user">
+          <Avatar name={profile?.full_name} url={profile?.avatar_url} />
+          <span className="grow" style={{ minWidth: 0 }}>
+            <span className="m-side-name ellipsis">{profile?.full_name}</span>
+            <span className="m-side-role">{t('role.master')}</span>
+          </span>
+        </Link>
+      </aside>
       <header className="m-head">
         <Link to="/" className="m-logo" aria-label="Maksikon"><img src="/brand/Monogram-Kobalt.svg" alt="" /></Link>
-        <div className="m-title">{t('mt.hello', { name: (profile?.full_name ?? '').split(' ')[0] })}</div>
+        <div className="m-title">{t('mt.hello', { name: first })}</div>
         <ConnPill compact />
         <Link to="/profil" aria-label={t('nav.profileShort')}><Avatar name={profile?.full_name} url={profile?.avatar_url} /></Link>
       </header>

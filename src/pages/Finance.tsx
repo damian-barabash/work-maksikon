@@ -83,13 +83,15 @@ function Balances() {
         <div className="bal-grid">
           {rows.map((b, i) => (
             <motion.section key={b.master_id} className="card bal-card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-              <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+              <div className="bal-head">
                 <Avatar name={b.full_name} url={b.avatar_url} />
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="strong ellipsis">{b.full_name}</div>
-                  <div className="xs muted">{t('fn.jobs')}: {b.jobs} · {t('fn.gross')}: {fmtMoney(b.gross, { decimals: 0 })}</div>
+                  <div className="bal-meta">
+                    <span>{t('fn.jobs')}: {b.jobs}</span>
+                    <span>{t('fn.gross')}: {fmtMoney(b.gross, { decimals: 0 })}</span>
+                  </div>
                 </div>
-                <Button size="sm" variant="white" icon={<Plus />} onClick={() => setRec(b)}>{t('fn.record')}</Button>
               </div>
               <div className="bal-main"><BalanceText v={b.balance} /></div>
               <dl className="bal-kv">
@@ -103,6 +105,7 @@ function Balances() {
                 <dt>{t('fn.paidOut')}</dt><dd>{fmtMoney(b.paid_out)}</dd>
                 {b.corrections !== 0 && <><dt>{t('fn.corrections')}</dt><dd>{fmtMoney(b.corrections, { sign: true })}</dd></>}
               </dl>
+              <Button className="bal-foot" variant="white" block icon={<Plus />} onClick={() => setRec(b)}>{t('fn.record')}</Button>
             </motion.section>
           ))}
         </div>

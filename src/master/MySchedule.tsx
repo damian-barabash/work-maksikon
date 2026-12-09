@@ -68,7 +68,7 @@ export function MySchedule() {
       <h1>{t('nav.schedule')}</h1>
       <PillTabs value={ws} onChange={setWs} items={[{ id: cur, label: t('common.thisWeek') }, { id: addDays(cur, 7), label: t('common.nextWeek') }]} />
       <p className="muted small">{fmtDay(ws, lang, { day: 'numeric', month: 'long' })} – {fmtDay(addDays(ws, 6), lang, { day: 'numeric', month: 'long' })} · {row ? t('sc.submittedAt', { date: fmtDateTime(row.submitted_at, lang) }) : t('sc.notFilled')}</p>
-      <section className="card"><MasterScheduleForm key={ws} weekStart={ws} /></section>
+      <section className="card ms-card"><MasterScheduleForm key={ws} weekStart={ws} /></section>
     </>
   )
 }

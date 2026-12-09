@@ -45,12 +45,13 @@ export function Earnings() {
           <button className="icon-btn" aria-label={t('common.next')} disabled={isCurrent} style={isCurrent ? { opacity: 0.4 } : undefined} onClick={() => setMonth(addMonths(month, 1))}><ChevronRight /></button>
         </div>
       </div>
+      <div className="ea-kpis">
       <motion.div className="kpi accent" layout>
         <div className="k-top"><span>{t('ea.earned')}</span></div>
         {reports.isLoading ? <Sk h={44} w={160} style={{ opacity: 0.3 }} /> : <CountUp className="k-val" value={earned} format={(n) => fmtMoney(n, { decimals: 0 })} />}
         <div className="k-foot">{t('ea.earnedHint')} · {rs.length}</div>
       </motion.div>
-      <div className="grid-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div className="grid-2 ea-kpis-2" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <div className="kpi"><div className="k-top">{t('ea.cashOnHand')}</div><div className="k-val md">{bal.isLoading ? '…' : fmtMoney(me?.cash_on_hand ?? 0, { decimals: 0 })}</div></div>
         <div className={`kpi${balance < 0 ? '' : ''}`}>
           <div className="k-top">{balance < 0 ? t('ea.toHand') : t('ea.toReceive')}</div>
@@ -58,10 +59,12 @@ export function Earnings() {
           <div className="k-foot">{t('ea.balanceHint')}</div>
         </div>
       </div>
+      </div>
       <section className="card">
         <h3 className="section-title">{t('ea.perDay')}</h3>
         {reports.isLoading ? <Sk h={160} /> : <BarChart data={chart} height={160} fmt={(n) => (n >= 1000 ? fmtNum(n / 1000, 1) + 'k' : fmtNum(n))} />}
       </section>
+      <div className="ea-cols">
       <section className="card">
         <h3 className="section-title">{t('ea.jobs')}</h3>
         {rs.length === 0 ? <Empty title={t('ea.noJobs')} /> : rs.map((r) => (
@@ -83,6 +86,7 @@ export function Earnings() {
           </div>
         ))}
       </section>
+      </div>
     </>
   )
 }

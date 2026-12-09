@@ -44,6 +44,7 @@ p { margin: 0; }
 .mb-6 { margin-bottom: 6px; }
 .dim { opacity: .6; }
 .only-mobile { display: none !important; }
+@media (max-width: 1023px) { .only-desktop { display: none !important; } }
 .only-mobile-block { display: none !important; }
 @media (max-width: 1023px) {
   body { font-size: 16px; }

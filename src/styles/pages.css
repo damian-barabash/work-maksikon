@@ -227,10 +227,15 @@
 .file-row.disabled { opacity: .5; pointer-events: none; }
 
 /* finance */
-.bal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-@media (max-width: 420px) { .bal-grid { grid-template-columns: 1fr; } }
-.bal-card { display: flex; flex-direction: column; gap: 14px; }
-.bal-main { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.bal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; }
+.bal-card { display: flex; flex-direction: column; gap: 16px; }
+.bal-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bal-head .avatar { width: 44px; height: 44px; flex: none; }
+.bal-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.bal-meta span { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: var(--pill); background: var(--canvas); font-size: 12.5px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bal-main { padding: 14px 16px; border-radius: var(--r-in); background: var(--canvas); font-size: 20px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bal-main .muted { color: var(--text-2); }
+.bal-card .bal-foot { margin-top: auto; }
 .bal.owes { color: var(--warn); }
 .bal.due { color: var(--ok); }
 .bal-kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -407,3 +412,40 @@ button.thumb { padding: 0; border: 0; cursor: zoom-in; }
 .fx .split-box { background: var(--card); }
 .fx-topay span { text-align: left; }
 .fx-body .fx-quick .btn { padding: 0 12px; }
+
+/* ───────── 2026-12-09: master app on desktop ───────── */
+.link-more { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 500; color: var(--kobalt); white-space: nowrap; }
+.mt-grid, .mt-main, .mt-aside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mt-week-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mt-week-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 10px; }
+.mt-week-list li + li { border-top: 1px solid var(--line); }
+.mt-week-list li.on { background: var(--kobalt-50); border-top-color: transparent; }
+.mt-week-list li.on + li { border-top-color: transparent; }
+.mt-week-list li.past { opacity: .55; }
+.mt-week-day { font-weight: 550; font-size: 14px; white-space: nowrap; }
+.mt-week-list li.on .mt-week-day { color: var(--kobalt); }
+.mt-week-iv { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.mt-money { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mt-money > div { padding: 12px 14px; border-radius: var(--r-in); background: var(--canvas); min-width: 0; }
+.mt-money-v { font-size: 22px; font-weight: 500; letter-spacing: -0.03em; margin-top: 4px; white-space: nowrap; }
+.ea-kpis { display: flex; flex-direction: column; gap: 12px; }
+.ea-cols, .mj-groups { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 1024px) {
+  .mt-head h1 { font-size: 34px; }
+  .mt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 20px; align-items: start; }
+  .mt-aside { position: sticky; top: 24px; gap: 16px; }
+  .mt-main { gap: 14px; }
+  .mt-empty { min-height: 320px; display: grid; place-items: center; }
+  .job-hero { padding: 28px; }
+  .jh-time { font-size: 56px; }
+  .jh-quick { grid-template-columns: repeat(2, minmax(0, 220px)); }
+  .ea-kpis { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .ea-kpis-2 { display: contents; }
+  .ea-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .mj-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); gap: 16px; align-items: start; }
+  .m-shell.master .m-content > .page > h1:first-child, .m-shell.master .m-content > .page > .spread:first-child h1 { font-size: 34px; }
+}
+@media (min-width: 1024px) {
+  .m-shell.master .m-content > .page > .pills { align-self: flex-start; }
+  .ms-card { max-width: 860px; padding: 28px; }
+}
